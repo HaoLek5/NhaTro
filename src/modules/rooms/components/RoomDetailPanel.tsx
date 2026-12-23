@@ -1,0 +1,1177 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bike,
+  Calendar,
+  CheckCircle2,
+  Edit3,
+  Loader2,
+  LogOut,
+  Phone,
+  Trash2,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+import { formatVnd } from "@/lib/format";
+import { deleteRoomAction, updateRoomAction } from "@/modules/rooms/actions";
+import {
+  checkInTenantAction,
+  checkOutTenantAction,
+  updateLeaseAction,
+} from "@/modules/leases/actions";
+
+export interface SerializedLease {
+  id: string;
+  moveInDate: string; // YYYY-MM-DD
+  contractEndDate: string | null;
+  monthlyRent: number;
+  depositAmount: number;
+  occupantsCount: number;
+  motorbikeCount: number;
+  serviceOverrides: Record<string, number> | null;
+  tenant: {
+    id: string;
+    fullName: string;
+    phone: string | null;
+    cccdNumber: string | null;
+    note: string | null;
+  };
+}
+
+export interface SerializedRoom {
+  id: string;
+  code: string;
+  floor: number;
+  baseRent: number;
+  status: "vacant" | "occupied" | "maintenance";
+  note: string | null;
+  activeLease: SerializedLease | null;
+}
+
+export interface SerializedPropertyFees {
+  elecPrice: number;
+  waterMode: "fixed" | "per_person" | "per_m3";
+  waterPrice: number;
+  internetFee: number;
+  trashFee: number;
+  serviceFee: number;
+  motorbikeFee: number;
+}
+
+interface RoomDetailPanelProps {
+  room: SerializedRoom;
+  propertyName: string;
+  propertyFees: SerializedPropertyFees;
+  onClose: () => void;
+}
+
+function todayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addMonthsIso(baseIso: string, months: number): string {
+  const date = new Date(baseIso);
+  date.setMonth(date.getMonth() + months);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function RoomDetailPanel({
+  room,
+  propertyName,
+  propertyFees,
+  onClose,
+}: RoomDetailPanelProps) {
+  const isOccupied = room.status === "occupied" && room.activeLease !== null;
+  const [view, setView] = useState<
+    "overview" | "checkin" | "edit_room" | "edit_lease" | "checkout"
+  >(isOccupied ? "overview" : "checkin");
+  const [checkInStep, setCheckInStep] = useState<1 | 2>(1);
+
+  // Check-in controlled state across 2 steps
+  const [ciFullName, setCiFullName] = useState("");
+  const [ciPhone, setCiPhone] = useState("");
+  const [ciCccd, setCiCccd] = useState("");
+  const [ciNote, setCiNote] = useState("");
+  const [ciMoveIn, setCiMoveIn] = useState(todayIso());
+  const [ciContractEnd, setCiContractEnd] = useState(
+    addMonthsIso(todayIso(), 12)
+  );
+  const [ciMonthlyRent, setCiMonthlyRent] = useState(room.baseRent);
+  const [ciDeposit, setCiDeposit] = useState(room.baseRent);
+  const [ciOccupants, setCiOccupants] = useState(1);
+  const [ciMotorbikes, setCiMotorbikes] = useState(1);
+  const [ciInternetOverride, setCiInternetOverride] = useState("");
+  const [ciTrashOverride, setCiTrashOverride] = useState("");
+  const [ciServiceOverride, setCiServiceOverride] = useState("");
+
+  const [feedback, setFeedback] = useState<{
+    error?: string;
+    success?: string;
+  }>({});
+  const [isPending, startTransition] = useTransition();
+
+  function handleCheckInSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setFeedback({});
+    const fd = new FormData();
+    fd.set("roomId", room.id);
+    fd.set("fullName", ciFullName);
+    fd.set("phone", ciPhone);
+    fd.set("cccdNumber", ciCccd);
+    fd.set("tenantNote", ciNote);
+    fd.set("moveInDate", ciMoveIn);
+    fd.set("contractEndDate", ciContractEnd);
+    fd.set("monthlyRent", String(ciMonthlyRent));
+    fd.set("depositAmount", String(ciDeposit));
+    fd.set("occupantsCount", String(ciOccupants));
+    fd.set("motorbikeCount", String(ciMotorbikes));
+    fd.set("internetOverride", ciInternetOverride);
+    fd.set("trashOverride", ciTrashOverride);
+    fd.set("serviceOverride", ciServiceOverride);
+
+    startTransition(async () => {
+      const res = await checkInTenantAction(fd);
+      if (res.error) {
+        setFeedback({ error: res.error });
+      } else {
+        setFeedback({ success: res.success });
+        setView("overview");
+      }
+    });
+  }
+
+  function handleUpdateRoom(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFeedback({});
+    const fd = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const res = await updateRoomAction(fd);
+      if (res.error) {
+        setFeedback({ error: res.error });
+      } else {
+        setFeedback({ success: res.success });
+        if (isOccupied) setView("overview");
+      }
+    });
+  }
+
+  function handleDeleteRoom() {
+    if (!window.confirm(`Xoá phòng ${room.code}?`)) return;
+    setFeedback({});
+    startTransition(async () => {
+      const res = await deleteRoomAction(room.id);
+      if (res.error) {
+        setFeedback({ error: res.error });
+      } else {
+        onClose();
+      }
+    });
+  }
+
+  function handleUpdateLease(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFeedback({});
+    const fd = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const res = await updateLeaseAction(fd);
+      if (res.error) {
+        setFeedback({ error: res.error });
+      } else {
+        setFeedback({ success: res.success });
+        setView("overview");
+      }
+    });
+  }
+
+  function handleCheckOut(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFeedback({});
+    const fd = new FormData(e.currentTarget);
+    startTransition(async () => {
+      const res = await checkOutTenantAction(fd);
+      if (res.error) {
+        setFeedback({ error: res.error });
+      } else {
+        onClose();
+      }
+    });
+  }
+
+  const lease = room.activeLease;
+  const overrides = lease?.serviceOverrides ?? {};
+  const effectiveInternet = overrides.internetFee ?? propertyFees.internetFee;
+  const effectiveTrash = overrides.trashFee ?? propertyFees.trashFee;
+  const effectiveService = overrides.serviceFee ?? propertyFees.serviceFee;
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      <div className="fixed inset-0 bg-black/35" onClick={onClose} />
+      <div className="relative z-10 flex h-full w-full max-w-lg flex-col bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold text-gray-900">
+                Phòng {room.code}
+              </h2>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                  room.status === "occupied"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : room.status === "maintenance"
+                      ? "bg-slate-100 text-slate-700"
+                      : "bg-gray-100 text-gray-600"
+                }`}
+              >
+                {room.status === "occupied"
+                  ? "Đang thuê"
+                  : room.status === "maintenance"
+                    ? "Bảo trì"
+                    : "Trống"}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-gray-500">
+              {propertyName} · Tầng {room.floor} · Giá gốc{" "}
+              {formatVnd(room.baseRent)}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Navigation pills inside slide-over */}
+        <div className="flex gap-1.5 border-b border-gray-100 bg-gray-50/70 px-6 py-2.5">
+          {isOccupied ? (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("overview");
+                  setFeedback({});
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  view === "overview"
+                    ? "bg-white text-emerald-700 shadow-xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                Tổng quan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("edit_lease");
+                  setFeedback({});
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  view === "edit_lease"
+                    ? "bg-white text-emerald-700 shadow-xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                Sửa khách & phí
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("edit_room");
+                  setFeedback({});
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  view === "edit_room"
+                    ? "bg-white text-emerald-700 shadow-xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                Sửa phòng
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("checkout");
+                  setFeedback({});
+                }}
+                className={`ml-auto rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  view === "checkout"
+                    ? "bg-red-50 text-red-700"
+                    : "text-red-600 hover:bg-red-50"
+                }`}
+              >
+                Cho rời phòng
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("checkin");
+                  setFeedback({});
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  view === "checkin"
+                    ? "bg-white text-emerald-700 shadow-xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                Thêm khách
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setView("edit_room");
+                  setFeedback({});
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  view === "edit_room"
+                    ? "bg-white text-emerald-700 shadow-xs"
+                    : "text-gray-600 hover:text-gray-900"
+                }`}
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Sửa phòng
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          {feedback.error && (
+            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+              {feedback.error}
+            </div>
+          )}
+          {feedback.success && (
+            <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              {feedback.success}
+            </div>
+          )}
+
+          {/* VIEW 1: OCCUPIED OVERVIEW */}
+          {isOccupied && lease && view === "overview" && (
+            <div className="space-y-5">
+              {/* Thông tin khách */}
+              <div className="rounded-2xl border border-gray-200 p-4">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-xs font-medium text-gray-500">
+                      Khách đang ở
+                    </p>
+                    <h3 className="mt-0.5 text-base font-bold text-gray-900">
+                      {lease.tenant.fullName}
+                    </h3>
+                  </div>
+                  <span className="text-right text-base font-bold text-emerald-700">
+                    {formatVnd(lease.monthlyRent)}
+                    <span className="block text-[11px] font-normal text-gray-500">
+                      / tháng
+                    </span>
+                  </span>
+                </div>
+
+                <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs text-gray-600">
+                  <div className="flex items-center gap-1.5">
+                    <Phone className="h-3.5 w-3.5 text-gray-400" />
+                    {lease.tenant.phone || "Chưa có SĐT"}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-gray-400" />
+                    {lease.occupantsCount} người ở
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-gray-400" />
+                    Vào: {new Date(lease.moveInDate).toLocaleDateString("vi-VN")}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Bike className="h-3.5 w-3.5 text-gray-400" />
+                    {lease.motorbikeCount} xe máy
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-gray-100 pt-3 text-xs">
+                  <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-gray-700">
+                    Cọc: <strong>{formatVnd(lease.depositAmount)}</strong>
+                  </span>
+                  <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-gray-700">
+                    Hạn HĐ:{" "}
+                    <strong>
+                      {lease.contractEndDate
+                        ? new Date(lease.contractEndDate).toLocaleDateString(
+                            "vi-VN"
+                          )
+                        : "Không hạn"}
+                    </strong>
+                  </span>
+                  {lease.tenant.cccdNumber && (
+                    <span className="rounded-lg bg-gray-100 px-2.5 py-1 text-gray-700">
+                      CCCD: <strong>{lease.tenant.cccdNumber}</strong>
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Phí cơ bản kèm badge nguồn gốc kiểu MONA House */}
+              <div className="rounded-2xl border border-gray-200 p-4">
+                <div className="mb-3 flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-gray-900">
+                    Phí dịch vụ áp dụng
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setView("edit_lease")}
+                    className="text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    Sửa
+                  </button>
+                </div>
+                <div className="divide-y divide-gray-100 text-xs">
+                  {[
+                    {
+                      label: "Điện",
+                      value: `${formatVnd(propertyFees.elecPrice)} / kWh`,
+                      source: "Kế thừa nhà",
+                    },
+                    {
+                      label: "Nước",
+                      value:
+                        propertyFees.waterMode === "fixed"
+                          ? `${formatVnd(propertyFees.waterPrice)} / phòng`
+                          : propertyFees.waterMode === "per_person"
+                            ? `${formatVnd(propertyFees.waterPrice)} × ${lease.occupantsCount} người`
+                            : `${formatVnd(propertyFees.waterPrice)} / m³`,
+                      source: "Kế thừa nhà",
+                    },
+                    {
+                      label: "Internet",
+                      value: formatVnd(effectiveInternet),
+                      source:
+                        overrides.internetFee !== undefined
+                          ? "Giá riêng"
+                          : "Kế thừa nhà",
+                    },
+                    {
+                      label: "Rác",
+                      value: formatVnd(effectiveTrash),
+                      source:
+                        overrides.trashFee !== undefined
+                          ? "Giá riêng"
+                          : "Kế thừa nhà",
+                    },
+                    {
+                      label: "Phí dịch vụ",
+                      value: formatVnd(effectiveService),
+                      source:
+                        overrides.serviceFee !== undefined
+                          ? "Giá riêng"
+                          : "Kế thừa nhà",
+                    },
+                    {
+                      label: "Giữ xe máy",
+                      value:
+                        lease.motorbikeCount > 0
+                          ? `${formatVnd(propertyFees.motorbikeFee)} × ${lease.motorbikeCount} xe`
+                          : "Chưa gửi xe",
+                      source:
+                        lease.motorbikeCount > 0 ? "Kế thừa nhà" : "Không thu",
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex items-center justify-between py-2.5"
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-gray-700">
+                          {item.label}
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                            item.source === "Giá riêng"
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-gray-100 text-gray-500"
+                          }`}
+                        >
+                          {item.source}
+                        </span>
+                      </div>
+                      <span className="font-semibold text-gray-900">
+                        {item.value}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 2: 2-STEP CHECK-IN (PHÒNG TRỐNG) */}
+          {!isOccupied && view === "checkin" && (
+            <form onSubmit={handleCheckInSubmit} className="space-y-4">
+              {/* Stepper */}
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <span
+                  className={`rounded-full px-2.5 py-1 ${
+                    checkInStep === 1
+                      ? "bg-emerald-600 text-white"
+                      : "bg-emerald-50 text-emerald-700"
+                  }`}
+                >
+                  Bước 1 · Khách thuê
+                </span>
+                <span className="text-gray-300">→</span>
+                <span
+                  className={`rounded-full px-2.5 py-1 ${
+                    checkInStep === 2
+                      ? "bg-emerald-600 text-white"
+                      : "bg-gray-100 text-gray-500"
+                  }`}
+                >
+                  Bước 2 · Hợp đồng & phí
+                </span>
+              </div>
+
+              {checkInStep === 1 ? (
+                <div className="space-y-4">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Tên khách thuê <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={ciFullName}
+                      onChange={(e) => setCiFullName(e.target.value)}
+                      placeholder="Ví dụ: Lê Hoàng Nam"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Số điện thoại / Zalo
+                    </label>
+                    <input
+                      type="tel"
+                      value={ciPhone}
+                      onChange={(e) => setCiPhone(e.target.value)}
+                      placeholder="0901234567"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Số CCCD / CMND
+                    </label>
+                    <input
+                      type="text"
+                      value={ciCccd}
+                      onChange={(e) => setCiCccd(e.target.value)}
+                      placeholder="079200012345"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Ghi chú riêng
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={ciNote}
+                      onChange={(e) => setCiNote(e.target.value)}
+                      placeholder="Quê quán, nghề nghiệp, lưu ý..."
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2 text-sm outline-none focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (ciFullName.trim().length < 2) {
+                        setFeedback({
+                          error: "Vui lòng nhập tên khách thuê (ít nhất 2 ký tự).",
+                        });
+                        return;
+                      }
+                      setFeedback({});
+                      setCheckInStep(2);
+                    }}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+                  >
+                    Tiếp tục bước 2
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Ngày vào ở <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        required
+                        value={ciMoveIn}
+                        onChange={(e) => setCiMoveIn(e.target.value)}
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Hạn hợp đồng
+                      </label>
+                      <input
+                        type="date"
+                        value={ciContractEnd}
+                        onChange={(e) => setCiContractEnd(e.target.value)}
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Preset hạn HĐ kiểu MONA House */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: "6 tháng", months: 6 },
+                      { label: "1 năm", months: 12 },
+                      { label: "2 năm", months: 24 },
+                      { label: "Không hạn", months: 0 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() =>
+                          setCiContractEnd(
+                            preset.months === 0
+                              ? ""
+                              : addMonthsIso(ciMoveIn, preset.months)
+                          )
+                        }
+                        className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-700"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Tiền phòng / tháng
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={100000}
+                        value={ciMonthlyRent}
+                        onChange={(e) =>
+                          setCiMonthlyRent(Number(e.target.value) || 0)
+                        }
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Tiền cọc đã nhận
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={100000}
+                        value={ciDeposit}
+                        onChange={(e) =>
+                          setCiDeposit(Number(e.target.value) || 0)
+                        }
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Preset cọc kiểu MONA House */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: "Không cọc", mult: 0 },
+                      { label: "1 tháng", mult: 1 },
+                      { label: "2 tháng", mult: 2 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setCiDeposit(ciMonthlyRent * preset.mult)}
+                        className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-700"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Tổng số người ở
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={20}
+                        value={ciOccupants}
+                        onChange={(e) =>
+                          setCiOccupants(Number(e.target.value) || 1)
+                        }
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Số xe máy gửi
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={ciMotorbikes}
+                        onChange={(e) =>
+                          setCiMotorbikes(Number(e.target.value) || 0)
+                        }
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Ghi đè dịch vụ tuỳ chọn */}
+                  <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-700">
+                      Ghi đè phí riêng (để trống = kế thừa nhà, nhập 0 = miễn phí)
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div>
+                        <label className="mb-1 block text-[11px] text-gray-500">
+                          Internet ({formatVnd(propertyFees.internetFee)})
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={ciInternetOverride}
+                          onChange={(e) =>
+                            setCiInternetOverride(e.target.value)
+                          }
+                          placeholder="Kế thừa"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-gray-500">
+                          Rác ({formatVnd(propertyFees.trashFee)})
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={ciTrashOverride}
+                          onChange={(e) => setCiTrashOverride(e.target.value)}
+                          placeholder="Kế thừa"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-[11px] text-gray-500">
+                          Dịch vụ ({formatVnd(propertyFees.serviceFee)})
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          value={ciServiceOverride}
+                          onChange={(e) => setCiServiceOverride(e.target.value)}
+                          placeholder="Kế thừa"
+                          className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setCheckInStep(1)}
+                      className="inline-flex items-center gap-1 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                      Quay lại
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={isPending}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      {isPending && (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      )}
+                      Xác nhận nhận phòng
+                    </button>
+                  </div>
+                </div>
+              )}
+            </form>
+          )}
+
+          {/* VIEW 3: EDIT LEASE */}
+          {isOccupied && lease && view === "edit_lease" && (
+            <form onSubmit={handleUpdateLease} className="space-y-4">
+              <input type="hidden" name="leaseId" value={lease.id} />
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Tên khách thuê <span className="text-red-500">*</span>
+                </label>
+                <input
+                  name="fullName"
+                  type="text"
+                  required
+                  defaultValue={lease.tenant.fullName}
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Số điện thoại / Zalo
+                  </label>
+                  <input
+                    name="phone"
+                    type="tel"
+                    defaultValue={lease.tenant.phone ?? ""}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Số CCCD
+                  </label>
+                  <input
+                    name="cccdNumber"
+                    type="text"
+                    defaultValue={lease.tenant.cccdNumber ?? ""}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Tiền phòng / tháng
+                  </label>
+                  <input
+                    name="monthlyRent"
+                    type="number"
+                    min={0}
+                    step={100000}
+                    defaultValue={lease.monthlyRent}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Tiền cọc
+                  </label>
+                  <input
+                    name="depositAmount"
+                    type="number"
+                    min={0}
+                    step={100000}
+                    defaultValue={lease.depositAmount}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Hạn hợp đồng
+                  </label>
+                  <input
+                    name="contractEndDate"
+                    type="date"
+                    defaultValue={lease.contractEndDate ?? ""}
+                    className="w-full rounded-xl border border-gray-300 px-2.5 py-2 text-xs outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Số người ở
+                  </label>
+                  <input
+                    name="occupantsCount"
+                    type="number"
+                    min={1}
+                    max={20}
+                    defaultValue={lease.occupantsCount}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Số xe máy
+                  </label>
+                  <input
+                    name="motorbikeCount"
+                    type="number"
+                    min={0}
+                    max={20}
+                    defaultValue={lease.motorbikeCount}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
+                <p className="mb-2 text-xs font-semibold text-gray-700">
+                  Ghi đè phí riêng (để trống = kế thừa nhà)
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] text-gray-500">
+                      Internet
+                    </label>
+                    <input
+                      name="internetOverride"
+                      type="number"
+                      min={0}
+                      defaultValue={
+                        overrides.internetFee !== undefined
+                          ? String(overrides.internetFee)
+                          : ""
+                      }
+                      placeholder="Kế thừa"
+                      className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-gray-500">
+                      Rác
+                    </label>
+                    <input
+                      name="trashOverride"
+                      type="number"
+                      min={0}
+                      defaultValue={
+                        overrides.trashFee !== undefined
+                          ? String(overrides.trashFee)
+                          : ""
+                      }
+                      placeholder="Kế thừa"
+                      className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] text-gray-500">
+                      Dịch vụ
+                    </label>
+                    <input
+                      name="serviceOverride"
+                      type="number"
+                      min={0}
+                      defaultValue={
+                        overrides.serviceFee !== undefined
+                          ? String(overrides.serviceFee)
+                          : ""
+                      }
+                      placeholder="Kế thừa"
+                      className="w-full rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Ghi chú riêng
+                </label>
+                <textarea
+                  name="tenantNote"
+                  rows={2}
+                  defaultValue={lease.tenant.note ?? ""}
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isPending}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                Lưu thông tin khách & phí
+              </button>
+            </form>
+          )}
+
+          {/* VIEW 4: EDIT ROOM */}
+          {view === "edit_room" && (
+            <form onSubmit={handleUpdateRoom} className="space-y-4">
+              <input type="hidden" name="roomId" value={room.id} />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Mã phòng
+                  </label>
+                  <input
+                    name="code"
+                    type="text"
+                    required
+                    defaultValue={room.code}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Tầng
+                  </label>
+                  <input
+                    name="floor"
+                    type="number"
+                    min={0}
+                    defaultValue={room.floor}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Tiền phòng mặc định / tháng
+                </label>
+                <input
+                  name="baseRent"
+                  type="number"
+                  min={0}
+                  step={100000}
+                  defaultValue={room.baseRent}
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              {!isOccupied && (
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Trạng thái phòng
+                  </label>
+                  <select
+                    name="status"
+                    defaultValue={room.status}
+                    className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  >
+                    <option value="vacant">Trống (sẵn sàng cho thuê)</option>
+                    <option value="maintenance">Đang sửa chữa / Bảo trì</option>
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Ghi chú phòng
+                </label>
+                <textarea
+                  name="note"
+                  rows={2}
+                  defaultValue={room.note ?? ""}
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <div className="flex items-center justify-between pt-2">
+                {!isOccupied ? (
+                  <button
+                    type="button"
+                    onClick={handleDeleteRoom}
+                    disabled={isPending}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Xoá phòng
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                >
+                  {isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+                  Lưu phòng
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* VIEW 5: CHECK-OUT */}
+          {isOccupied && lease && view === "checkout" && (
+            <form onSubmit={handleCheckOut} className="space-y-4">
+              <input type="hidden" name="leaseId" value={lease.id} />
+              <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
+                <h3 className="text-sm font-bold text-red-900">
+                  Xác nhận cho khách rời phòng {room.code}
+                </h3>
+                <p className="mt-1 text-xs text-red-800">
+                  Khách <strong>{lease.tenant.fullName}</strong> sẽ kết thúc phiên
+                  thuê, tiền cọc đang giữ là{" "}
+                  <strong>{formatVnd(lease.depositAmount)}</strong>. Phòng{" "}
+                  <strong>{room.code}</strong> sẽ chuyển về trạng thái{" "}
+                  <strong>Trống</strong>. Lịch sử hoá đơn cũ vẫn được giữ nguyên.
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-gray-700">
+                  Ngày rời phòng thực tế
+                </label>
+                <input
+                  name="moveOutDate"
+                  type="date"
+                  required
+                  defaultValue={todayIso()}
+                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isPending}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+              >
+                {isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <LogOut className="h-4 w-4" />
+                )}
+                Xác nhận cho rời phòng
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

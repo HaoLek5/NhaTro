@@ -72,18 +72,63 @@ async function main() {
     },
   });
 
-  await prisma.lease.create({
+  const tenant2 = await prisma.tenant.create({
     data: {
-      roomId: rooms[0].id,
-      tenantId: tenant1.id,
-      moveInDate: new Date("2026-06-01"),
-      contractEndDate: new Date("2027-06-01"),
-      monthlyRent: 3500000,
-      depositAmount: 3500000,
-      occupantsCount: 2,
-      motorbikeCount: 1,
-      status: "active",
+      ownerId: owner.id,
+      fullName: "Lê Quốc Bảo",
+      phone: "0934567890",
+      cccdNumber: "079200005678",
     },
+  });
+
+  const tenant3 = await prisma.tenant.create({
+    data: {
+      ownerId: owner.id,
+      fullName: "Phạm Minh Anh",
+      phone: "0978123456",
+      cccdNumber: "079198009012",
+    },
+  });
+
+  const expiringSoon = new Date();
+  expiringSoon.setDate(expiringSoon.getDate() + 18);
+
+  await prisma.lease.createMany({
+    data: [
+      {
+        roomId: rooms[0].id,
+        tenantId: tenant1.id,
+        moveInDate: new Date("2026-06-01"),
+        contractEndDate: new Date("2027-06-01"),
+        monthlyRent: 3500000,
+        depositAmount: 3500000,
+        occupantsCount: 2,
+        motorbikeCount: 1,
+        status: "active",
+      },
+      {
+        roomId: rooms[1].id,
+        tenantId: tenant2.id,
+        moveInDate: new Date("2026-01-15"),
+        contractEndDate: expiringSoon,
+        monthlyRent: 3500000,
+        depositAmount: 3500000,
+        occupantsCount: 1,
+        motorbikeCount: 1,
+        status: "active",
+      },
+      {
+        roomId: rooms[2].id,
+        tenantId: tenant3.id,
+        moveInDate: new Date("2026-08-01"),
+        contractEndDate: new Date("2027-08-01"),
+        monthlyRent: 3800000,
+        depositAmount: 3800000,
+        occupantsCount: 2,
+        motorbikeCount: 2,
+        status: "active",
+      },
+    ],
   });
 
   console.log("Seeded demo account: demo@nhatro.vn / 123456");
