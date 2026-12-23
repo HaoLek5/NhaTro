@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: nhatro-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: nhatro
+      POSTGRES_PASSWORD: nhatro_password
+      POSTGRES_DB: nhatro_db
+    ports:
+      - "5433:5432"
+    volumes:
+      - nhatro_pgdata:/var/lib/postgresql/data
+
+volumes:
+  nhatro_pgdata:

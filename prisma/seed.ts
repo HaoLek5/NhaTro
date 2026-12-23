@@ -1,0 +1,99 @@
+import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
+
+const prisma = new PrismaClient();
+
+async function main() {
+  const email = "demo@nhatro.vn";
+  const existing = await prisma.user.findUnique({ where: { email } });
+
+  if (existing) {
+    console.log("Demo data already exists:", email);
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash("123456", 10);
+
+  const owner = await prisma.user.create({
+    data: {
+      email,
+      passwordHash,
+      fullName: "Nguyễn Văn Minh",
+      displayName: "Minh",
+      salutation: "anh",
+      phone: "0901234567",
+      bankCode: "MB",
+      bankAccountNumber: "0901234567",
+      bankAccountName: "NGUYEN VAN MINH",
+      onboardingCompleted: true,
+    },
+  });
+
+  const property = await prisma.property.create({
+    data: {
+      ownerId: owner.id,
+      name: "Nhà trọ Sư Vạn Hạnh",
+      address: "123 Sư Vạn Hạnh, Quận 10, TP. Hồ Chí Minh",
+      elecPrice: 3500,
+      waterMode: "per_person",
+      waterPrice: 100000,
+      internetFee: 100000,
+      trashFee: 30000,
+      serviceFee: 50000,
+      motorbikeFee: 100000,
+      dueDay: 5,
+    },
+  });
+
+  const rooms = await Promise.all([
+    prisma.room.create({
+      data: { propertyId: property.id, code: "101", floor: 1, baseRent: 3500000, status: "occupied" },
+    }),
+    prisma.room.create({
+      data: { propertyId: property.id, code: "102", floor: 1, baseRent: 3500000, status: "occupied" },
+    }),
+    prisma.room.create({
+      data: { propertyId: property.id, code: "201", floor: 2, baseRent: 3800000, status: "occupied" },
+    }),
+    prisma.room.create({
+      data: { propertyId: property.id, code: "202", floor: 2, baseRent: 3800000, status: "vacant" },
+    }),
+    prisma.room.create({
+      data: { propertyId: property.id, code: "203", floor: 2, baseRent: 3800000, status: "maintenance" },
+    }),
+  ]);
+
+  const tenant1 = await prisma.tenant.create({
+    data: {
+      ownerId: owner.id,
+      fullName: "Trần Thị Lan",
+      phone: "0912345678",
+      cccdNumber: "079199001234",
+    },
+  });
+
+  await prisma.lease.create({
+    data: {
+      roomId: rooms[0].id,
+      tenantId: tenant1.id,
+      moveInDate: new Date("2026-06-01"),
+      contractEndDate: new Date("2027-06-01"),
+      monthlyRent: 3500000,
+      depositAmount: 3500000,
+      occupantsCount: 2,
+      motorbikeCount: 1,
+      status: "active",
+    },
+  });
+
+  console.log("Seeded demo account: demo@nhatro.vn / 123456");
+}
+
+main()
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

@@ -43,6 +43,7 @@ erDiagram
 | `bank_code` | `VARCHAR(20)` | Mã ngân hàng VietQR (vd `VCB`, `MB`, `ACB`) |
 | `bank_account_number` | `VARCHAR(50)` | Số tài khoản nhận tiền |
 | `bank_account_name` | `VARCHAR(150)` | Tên chủ tài khoản (in hoa không dấu) |
+| `onboarding_completed` | `BOOLEAN` | DEFAULT `false` (đã qua bước xưng hô) |
 | `created_at`, `updated_at` | `TIMESTAMPTZ` | |
 
 ### 2. `properties` — Nhà trọ / Tòa nhà

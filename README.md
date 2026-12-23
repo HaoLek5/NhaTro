@@ -31,6 +31,27 @@
 
 ---
 
+## Hướng dẫn Chạy Local
+
+1. **Cài đặt dependencies:**
+   ```bash
+   pnpm install
+   ```
+2. **Cấu hình biến môi trường:** Sao chép `.env.example` thành `.env` và điền `DATABASE_URL` (dùng PostgreSQL sẵn có trên máy hoặc chạy `docker compose up -d` để bật PostgreSQL 16 trên cổng `5433`).
+3. **Đồng bộ CSDL & tạo dữ liệu mẫu:**
+   ```bash
+   pnpm db:push
+   pnpm db:seed
+   ```
+   *(Tài khoản demo sau khi seed: `demo@nhatro.vn` / `123456`)*
+4. **Chạy ứng dụng:**
+   ```bash
+   pnpm dev
+   ```
+   Mở http://localhost:3000.
+
+---
+
 ## Quy trình Làm việc & Nghiệm thu
 
 1. Dự án được chia thành **6 chặng** ([`docs/ROADMAP.md`](./docs/ROADMAP.md)).
