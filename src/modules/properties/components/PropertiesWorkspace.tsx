@@ -9,6 +9,7 @@ import {
   Settings2,
   User,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { formatVnd } from "@/lib/format";
 import { AddRoomsModal } from "@/modules/rooms/components/AddRoomsModal";
@@ -218,7 +219,14 @@ export function PropertiesWorkspace({
             </div>
 
             {activeProperty && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/app/nha/${activeProperty.id}/dien-nuoc`}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  Ghi điện / nước
+                </Link>
                 <Link
                   href={`/app/nha/${activeProperty.id}/sua`}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"

@@ -29,7 +29,8 @@ export default async function PropertiesOverviewPage({
     await searchParams;
 
   const greetingName = getGreetingName(user);
-  const periodLabel = formatPeriodLabel(getCurrentPeriod());
+  const currentPeriod = getCurrentPeriod();
+  const periodLabel = formatPeriodLabel(currentPeriod);
   const missingBank = !user.bankCode || !user.bankAccountNumber;
 
   const rawProperties = await prisma.property.findMany({
@@ -44,6 +45,11 @@ export default async function PropertiesOverviewPage({
             where: { status: "active" },
             take: 1,
             include: { tenant: true },
+          },
+          invoices: {
+            where: { period: currentPeriod, status: { not: "cancelled" } },
+            take: 1,
+            select: { id: true },
           },
         },
       },
@@ -66,6 +72,7 @@ export default async function PropertiesOverviewPage({
     },
     rooms: prop.rooms.map((room) => {
       const activeLease = room.leases[0] ?? null;
+      const currentInvoice = room.invoices[0] ?? null;
       return {
         id: room.id,
         code: room.code,
@@ -73,6 +80,7 @@ export default async function PropertiesOverviewPage({
         baseRent: Number(room.baseRent),
         status: room.status,
         note: room.note,
+        currentInvoiceId: currentInvoice?.id ?? null,
         activeLease: activeLease
           ? {
               id: activeLease.id,

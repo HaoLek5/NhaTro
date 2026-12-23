@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
   ArrowLeft,
@@ -11,18 +13,20 @@ import {
   Loader2,
   LogOut,
   Phone,
+  Receipt,
   Trash2,
   UserPlus,
   Users,
   X,
 } from "lucide-react";
-import { formatVnd } from "@/lib/format";
+import { formatPeriodLabel, formatVnd, getCurrentPeriod } from "@/lib/format";
 import { deleteRoomAction, updateRoomAction } from "@/modules/rooms/actions";
 import {
   checkInTenantAction,
   checkOutTenantAction,
   updateLeaseAction,
 } from "@/modules/leases/actions";
+import { generateSingleInvoiceAction } from "@/modules/invoices/actions";
 
 export interface SerializedLease {
   id: string;
@@ -50,6 +54,7 @@ export interface SerializedRoom {
   status: "vacant" | "occupied" | "maintenance";
   note: string | null;
   activeLease: SerializedLease | null;
+  currentInvoiceId?: string | null;
 }
 
 export interface SerializedPropertyFees {
@@ -92,6 +97,8 @@ export function RoomDetailPanel({
   propertyFees,
   onClose,
 }: RoomDetailPanelProps) {
+  const router = useRouter();
+  const currentPeriod = getCurrentPeriod();
   const isOccupied = room.status === "occupied" && room.activeLease !== null;
   const [view, setView] = useState<
     "overview" | "checkin" | "edit_room" | "edit_lease" | "checkout"
@@ -369,6 +376,56 @@ export function RoomDetailPanel({
           {/* VIEW 1: OCCUPIED OVERVIEW */}
           {isOccupied && lease && view === "overview" && (
             <div className="space-y-5">
+              {/* Hành động hoá đơn nhanh kiểu MONA House */}
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3.5">
+                <div>
+                  <p className="text-xs font-bold text-emerald-900">
+                    Hoá đơn kỳ {formatPeriodLabel(currentPeriod)}
+                  </p>
+                  <p className="text-[11px] text-emerald-700">
+                    {room.currentInvoiceId
+                      ? "Đã lập hoá đơn · Bấm để xem chi tiết & gửi QR"
+                      : "Chưa lập hoá đơn kỳ này"}
+                  </p>
+                </div>
+                {room.currentInvoiceId ? (
+                  <Link
+                    href={`/app/hoa-don/${room.currentInvoiceId}`}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    <Receipt className="h-3.5 w-3.5" />
+                    Mở hoá đơn
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={() => {
+                      setFeedback({});
+                      startTransition(async () => {
+                        const res = await generateSingleInvoiceAction({
+                          roomId: room.id,
+                          period: currentPeriod,
+                        });
+                        if (res.error && !res.invoiceId) {
+                          setFeedback({ error: res.error });
+                        } else if (res.invoiceId) {
+                          router.push(`/app/hoa-don/${res.invoiceId}`);
+                        }
+                      });
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {isPending ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Receipt className="h-3.5 w-3.5" />
+                    )}
+                    Lập hoá đơn ngay
+                  </button>
+                )}
+              </div>
+
               {/* Thông tin khách */}
               <div className="rounded-2xl border border-gray-200 p-4">
                 <div className="flex items-start justify-between">

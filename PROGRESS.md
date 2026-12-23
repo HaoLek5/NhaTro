@@ -4,8 +4,8 @@
 
 ## Trạng thái tổng quan
 
-- **Chặng hiện tại:** `Chặng 3 — Chốt Điện/Nước, Lập Hoá đơn, Cổng /hd/[slug] + VietQR & Copy Zalo`
-- **Trạng thái:** `🔵 Đang triển khai Chặng 3 (Chặng 2 đã duyệt & đẩy GitHub)`
+- **Chặng hiện tại:** `Chặng 4 — Thu tiền, Sổ Chi & Báo cáo Dashboard Tổng quan`
+- **Trạng thái:** `🔵 Đang triển khai Chặng 4 (Chặng 3 đã duyệt & đẩy GitHub)`
 - **GitHub Remote:** `https://github.com/HaoLek5/NhaTro.git`
 - **Cập nhật lần cuối:** `2026-12-23`
 
@@ -17,32 +17,28 @@
 | :--- | :--- | :--- | :--- |
 | **Chặng 0** | Chốt Tài liệu, Tech Stack, Kiến trúc & Kế hoạch | 🟢 Đã duyệt | Đã push (`e789676`) |
 | **Chặng 1** | Foundation: Scaffold Next.js, Prisma (10 bảng), Auth & App Shell | 🟢 Đã duyệt | Đã push (`6255a16`) |
-| **Chặng 2** | Quản lý Nhà, Phòng, Khách thuê & Lần thuê (Check-in / Check-out) | 🟢 Đã duyệt | Đã push |
-| **Chặng 3** | Chốt Điện/Nước, Lập Hoá đơn, Cổng `/hd/[slug]` + VietQR & Copy Zalo | 🔵 Đang làm | Chưa |
-| **Chặng 4** | Thu tiền, Sổ Chi & Báo cáo Dashboard Tổng quan | ⚪ Chưa bắt đầu | Chưa |
+| **Chặng 2** | Quản lý Nhà, Phòng, Khách thuê & Lần thuê (Check-in / Check-out) | 🟢 Đã duyệt | Đã push (`1007b12`) |
+| **Chặng 3** | Chốt Điện/Nước, Lập Hoá đơn, Cổng `/hd/[slug]` + VietQR & Copy Zalo | 🟢 Đã duyệt | Đã push |
+| **Chặng 4** | Thu tiền, Sổ Chi & Báo cáo Dashboard Tổng quan | 🔵 Đang làm | Chưa |
 | **Chặng 5** | Unit Test, Rà soát Bảo mật/Mobile & Đóng gói MVP v1.0 | ⚪ Chưa bắt đầu | Chưa |
 
 *Chú thích: ⚪ Chưa bắt đầu · 🔵 Đang làm · 🟡 Chờ duyệt · 🟢 Đã duyệt & Đã push*
 
 ---
 
-## Chi tiết Chặng 2 (Chờ Người kiểm duyệt nghiệm thu)
+## Chi tiết Chặng 3 (Chờ Người kiểm duyệt nghiệm thu)
 
 ### Đã hoàn thành
-- [x] CRUD **Nhà trọ** (`/app/nha/them`, `/app/nha/[id]/sua`) theo cấu trúc MONA House: thông tin nhà, giá điện, 3 chế độ nước (`Khoán` / `Theo người` / `Theo khối`), internet, rác, dịch vụ, gửi xe, hạn đóng tiền, xoá an toàn khi không có phòng đang thuê.
-- [x] Màn hình **Quản lý nhà & phòng (`/app/nha`)**: thanh chuyển đổi nhà, KPI lấp đầy, bộ lọc trạng thái (`Tất cả`, `Đang thuê`, `Trống`, `Gần hết hạn`, `Bảo trì`), lưới phòng nhóm theo tầng với mã màu trạng thái trực quan.
-- [x] Modal **Thêm phòng** 2 chế độ: **Tạo nhanh nhiều phòng theo tầng** (có preview mã phòng) và **Tự gõ 1 phòng**.
-- [x] **Slide-over Chi tiết phòng kiểu MONA House**:
-  - Phòng trống: Form **Thêm khách 2 bước** (preset hạn HĐ 6 tháng/1 năm/2 năm/Không hạn, preset tiền cọc, ghi đè phí riêng) và Sửa/Xoá phòng.
-  - Phòng đang thuê: Xem thông tin khách & bảng phí kèm nhãn `Kế thừa nhà` / `Giá riêng`, Sửa khách & phí, Sửa phòng, **Cho rời phòng (Check-out)** bằng transaction.
-- [x] Trang **Khách thuê (`/app/khach-thue`)**: danh sách khách đang ở & lịch sử, tìm kiếm theo tên/SĐT/CCCD/mã phòng, mở thẳng vào phòng tương ứng.
+- [x] Động cơ tính tiền thuần khiết `src/lib/calculations.ts`: tính tiền phòng (có proration cho khách vào giữa tháng làm tròn nghìn đồng), điện, nước 3 chế độ (`Khoán` / `Theo người` / `Theo khối`), dịch vụ ghi đè, giữ xe, mã CK (`P101-T12`) và mẫu tin nhắn nhắc Zalo.
+- [x] Màn hình **Ghi điện / nước hàng loạt theo tầng** (`/app/nha/[id]/dien-nuoc`): tự nạp số kỳ trước, tính tiêu thụ & thành tiền trực tiếp, hỗ trợ `Chỉ lưu chỉ số` hoặc `Lưu & Lập hoá đơn kỳ này`.
+- [x] Danh sách **Hoá đơn (`/app/hoa-don`)** theo kỳ & bộ lọc trạng thái + nút lập/mở nhanh hoá đơn ngay trong Slide-over chi tiết phòng ở `/app/nha`.
+- [x] Chi tiết **Hoá đơn (`/app/hoa-don/[id]`)** chuẩn MONA House: mốc trạng thái 3 bước, sửa/thêm/xoá dòng khoản thu inline, nút **Sao chép tin Zalo**, **In / Lưu PDF**, quản lý link khách (`Chép link`, `Mở xem`, `Đổi link`) và khung **VietQR**.
+- [x] **Cổng hoá đơn công khai (`/hd/[slug]`)**: mở trực tiếp không cần đăng nhập, tối ưu mobile Zalo, hiển thị chi tiết khoản thu, mã **VietQR** điền sẵn số tiền & nội dung CK, nút In/Lưu PDF.
 
 ### Checklist Người kiểm duyệt
-- [ ] Thử thêm nhà mới (`/app/nha/them`) và sửa đơn giá điện/nước.
-- [ ] Bấm `+ Thêm phòng` → tạo nhanh nhiều phòng theo tầng.
-- [ ] Bấm vào phòng trống → thử luồng **Thêm khách 2 bước** → xác nhận phòng đổi sang `Đang thuê`.
-- [ ] Bấm vào phòng đang thuê → thử `Sửa khách & phí` và `Cho rời phòng`.
-- [ ] Kiểm tra trang `/app/khach-thue` và tìm kiếm nhanh.
+- [ ] Vào `/app/nha` → bấm `Ghi điện / nước`, nhập chỉ số mới cho `P.101`, `P.102`, `P.201` → bấm `Lưu & Lập hoá đơn`.
+- [ ] Mở chi tiết 1 hoá đơn (`/app/hoa-don/[id]`): thử `Sửa hoá đơn` thêm phụ phí, bấm `Sao chép tin Zalo`.
+- [ ] Bấm `Mở xem` để kiểm tra cổng khách thuê `/hd/[slug]` và mã **VietQR**.
 
 ---
 
