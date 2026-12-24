@@ -49,7 +49,7 @@ export default async function PropertiesOverviewPage({
           invoices: {
             where: { period: currentPeriod, status: { not: "cancelled" } },
             take: 1,
-            select: { id: true },
+            select: { id: true, status: true },
           },
         },
       },
@@ -81,6 +81,10 @@ export default async function PropertiesOverviewPage({
         status: room.status,
         note: room.note,
         currentInvoiceId: currentInvoice?.id ?? null,
+        currentInvoiceStatus:
+          currentInvoice && currentInvoice.status !== "cancelled"
+            ? currentInvoice.status
+            : null,
         activeLease: activeLease
           ? {
               id: activeLease.id,

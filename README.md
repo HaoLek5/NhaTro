@@ -50,6 +50,25 @@
    ```
    Mở http://localhost:3000.
 
+## Kiểm thử & Chất lượng mã nguồn
+
+```bash
+pnpm test       # Chạy bộ Unit Test (Vitest) cho tính tiền điện/nước, proration & VietQR
+pnpm typecheck  # Kiểm tra TypeScript strict
+pnpm lint       # Kiểm tra ESLint
+pnpm build      # Kiểm tra bản build production
+```
+
+## Hướng dẫn Deploy Production (Vercel + Neon/Supabase)
+
+1. Tạo PostgreSQL database trên **Neon** hoặc **Supabase** và lấy chuỗi kết nối `DATABASE_URL`.
+2. Import kho GitHub `HaoLek5/NhaTro` vào **Vercel**.
+3. Khai báo 3 biến môi trường trên Vercel:
+   - `DATABASE_URL`: chuỗi kết nối PostgreSQL production
+   - `SESSION_SECRET`: chuỗi ngẫu nhiên bảo mật (>= 32 ký tự)
+   - `NEXT_PUBLIC_APP_URL`: tên miền ứng dụng (vd `https://nhatro.vercel.app`)
+4. Chạy `pnpm prisma db push` vào DB production và bấm **Deploy**.
+
 ---
 
 ## Quy trình Làm việc & Nghiệm thu

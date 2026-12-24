@@ -55,6 +55,7 @@ export interface SerializedRoom {
   note: string | null;
   activeLease: SerializedLease | null;
   currentInvoiceId?: string | null;
+  currentInvoiceStatus?: "unpaid" | "partial" | "overdue" | "paid" | null;
 }
 
 export interface SerializedPropertyFees {

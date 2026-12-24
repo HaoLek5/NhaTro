@@ -312,19 +312,23 @@ export function PropertiesWorkspace({
             <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                Đang thuê
+                Đã trả
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                Gần hết hạn
+                Chờ thu
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-red-500" />
+                Quá hạn
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-blue-400" />
+                Chưa lập HĐ
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-gray-300" />
                 Trống
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-slate-500" />
-                Bảo trì
               </span>
             </div>
           </div>
@@ -363,20 +367,29 @@ export function PropertiesWorkspace({
                           room.activeLease?.contractEndDate ?? null
                         );
 
+                      const invStatus = room.currentInvoiceStatus;
                       const accentBorder =
                         room.status === "occupied"
-                          ? expiring
-                            ? "border-amber-300 hover:border-amber-400"
-                            : "border-emerald-200 hover:border-emerald-400"
+                          ? invStatus === "paid"
+                            ? "border-emerald-300 hover:border-emerald-400"
+                            : invStatus === "overdue"
+                              ? "border-red-300 hover:border-red-400"
+                              : invStatus === "unpaid" || invStatus === "partial"
+                                ? "border-amber-300 hover:border-amber-400"
+                                : "border-blue-200 hover:border-blue-400"
                           : room.status === "maintenance"
                             ? "border-slate-300 hover:border-slate-400"
                             : "border-gray-200 hover:border-emerald-300";
 
                       const dotColor =
                         room.status === "occupied"
-                          ? expiring
-                            ? "bg-amber-400"
-                            : "bg-emerald-500"
+                          ? invStatus === "paid"
+                            ? "bg-emerald-500"
+                            : invStatus === "overdue"
+                              ? "bg-red-500"
+                              : invStatus === "unpaid" || invStatus === "partial"
+                                ? "bg-amber-400"
+                                : "bg-blue-400"
                           : room.status === "maintenance"
                             ? "bg-slate-500"
                             : "bg-gray-300";
