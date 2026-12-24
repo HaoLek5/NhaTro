@@ -17,6 +17,7 @@ import {
   QrCode,
   RefreshCw,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { formatPeriodLabel, formatVnd } from "@/lib/format";
 import { buildZaloReminderMessage } from "@/lib/calculations";
@@ -25,6 +26,10 @@ import {
   regenerateInvoiceSlugAction,
   updateInvoiceItemsAction,
 } from "@/modules/invoices/actions";
+import {
+  cancelPaymentAction,
+  recordPaymentAction,
+} from "@/modules/payments/actions";
 
 export interface SerializedInvoiceItem {
   id: string;
@@ -33,6 +38,15 @@ export interface SerializedInvoiceItem {
   quantity: number;
   unitPrice: number;
   amount: number;
+}
+
+export interface SerializedInvoicePayment {
+  id: string;
+  amount: number;
+  paidAt: string;
+  method: "cash" | "bank_transfer" | "qr" | "other";
+  note: string | null;
+  status: "completed" | "cancelled";
 }
 
 export interface SerializedInvoiceDetail {
@@ -51,6 +65,7 @@ export interface SerializedInvoiceDetail {
   tenantName: string;
   tenantPhone: string | null;
   items: SerializedInvoiceItem[];
+  payments: SerializedInvoicePayment[];
   bankInfo: {
     bankCode: string;
     accountNumber: string;
@@ -58,6 +73,13 @@ export interface SerializedInvoiceDetail {
   } | null;
   appUrl: string;
 }
+
+const METHOD_LABEL: Record<SerializedInvoicePayment["method"], string> = {
+  bank_transfer: "Chuyển khoản",
+  cash: "Tiền mặt",
+  qr: "VietQR",
+  other: "Khác",
+};
 
 const STATUS_BADGE: Record<
   SerializedInvoiceDetail["status"],
@@ -170,6 +192,39 @@ export function InvoiceDetailClient({
       } else {
         setFeedback({ success: res.success });
         setEditing(false);
+        router.refresh();
+      }
+    });
+  }
+
+  function handleRecordPayment(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFeedback({});
+    const fd = new FormData(e.currentTarget);
+    const formEl = e.currentTarget;
+    startTransition(async () => {
+      const res = await recordPaymentAction(fd);
+      if (res.error) {
+        setFeedback({ error: res.error });
+      } else {
+        setFeedback({ success: res.success });
+        formEl.reset();
+        router.refresh();
+      }
+    });
+  }
+
+  function handleCancelPayment(paymentId: string) {
+    if (!window.confirm("Huỷ phiếu thu này và hoàn lại công nợ hoá đơn?")) {
+      return;
+    }
+    setFeedback({});
+    startTransition(async () => {
+      const res = await cancelPaymentAction(paymentId);
+      if (res.error) {
+        setFeedback({ error: res.error });
+      } else {
+        setFeedback({ success: res.success });
         router.refresh();
       }
     });
@@ -502,6 +557,124 @@ export function InvoiceDetailClient({
               <p className="mt-4 rounded-xl bg-gray-50 px-3.5 py-2.5 text-xs text-gray-600">
                 <strong>Ghi chú:</strong> {invoice.note}
               </p>
+            )}
+          </div>
+
+          {/* Ghi tiền khách trả & Lịch sử phiếu thu */}
+          <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs print:hidden">
+            <div className="mb-3 flex items-center gap-2">
+              <Wallet className="h-4 w-4 text-emerald-600" />
+              <h3 className="text-sm font-bold text-gray-900">
+                Thu tiền & Lịch sử thanh toán
+              </h3>
+            </div>
+
+            {remaining > 0 && (
+              <form
+                onSubmit={handleRecordPayment}
+                className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"
+              >
+                <input type="hidden" name="invoiceId" value={invoice.id} />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Số tiền khách trả (đ)
+                    </label>
+                    <input
+                      name="amount"
+                      type="number"
+                      min={1000}
+                      step={1000}
+                      required
+                      defaultValue={remaining}
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Hình thức
+                    </label>
+                    <select
+                      name="method"
+                      defaultValue="qr"
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                    >
+                      <option value="qr">VietQR</option>
+                      <option value="bank_transfer">Chuyển khoản</option>
+                      <option value="cash">Tiền mặt</option>
+                      <option value="other">Khác</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Ghi chú (tuỳ chọn)
+                    </label>
+                    <input
+                      name="note"
+                      type="text"
+                      placeholder="Khách CK đợt 1..."
+                      className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                    />
+                  </div>
+                </div>
+                <div className="mt-3 flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {isPending && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Ghi nhận đã thu
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {invoice.payments.length === 0 ? (
+              <p className="text-xs text-gray-500">
+                Chưa có phiếu thu nào cho hoá đơn này.
+              </p>
+            ) : (
+              <div className="divide-y divide-gray-100 text-xs">
+                {invoice.payments.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-3 py-2.5"
+                  >
+                    <div>
+                      <p
+                        className={`font-semibold ${
+                          p.status === "cancelled"
+                            ? "text-gray-400 line-through"
+                            : "text-emerald-700"
+                        }`}
+                      >
+                        +{formatVnd(p.amount)} · {METHOD_LABEL[p.method]}
+                      </p>
+                      <p className="text-gray-500">
+                        {new Date(p.paidAt).toLocaleString("vi-VN")}
+                        {p.note ? ` · ${p.note}` : ""}
+                      </p>
+                    </div>
+                    {p.status === "completed" ? (
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => handleCancelPayment(p.id)}
+                        className="rounded-lg border border-red-200 px-2.5 py-1 font-semibold text-red-600 hover:bg-red-50"
+                      >
+                        Huỷ phiếu
+                      </button>
+                    ) : (
+                      <span className="rounded bg-gray-100 px-2 py-0.5 text-gray-500">
+                        Đã huỷ
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
 

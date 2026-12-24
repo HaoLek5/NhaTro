@@ -23,6 +23,7 @@ export default async function InvoiceDetailPage({
       property: true,
       lease: { include: { tenant: true } },
       items: { orderBy: { sortOrder: "asc" } },
+      payments: { orderBy: { paidAt: "desc" } },
     },
   });
 
@@ -63,6 +64,14 @@ export default async function InvoiceDetailPage({
           quantity: Number(item.quantity),
           unitPrice: Number(item.unitPrice),
           amount: Number(item.amount),
+        })),
+        payments: invoice.payments.map((p) => ({
+          id: p.id,
+          amount: Number(p.amount),
+          paidAt: p.paidAt.toISOString(),
+          method: p.method,
+          note: p.note,
+          status: p.status,
         })),
         bankInfo,
         appUrl: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
