@@ -51,6 +51,11 @@ export default async function PropertiesOverviewPage({
             take: 1,
             select: { id: true, status: true },
           },
+          meterReadings: {
+            orderBy: { period: "desc" },
+            take: 1,
+            select: { period: true, elecNew: true, waterNew: true },
+          },
         },
       },
     },
@@ -73,6 +78,7 @@ export default async function PropertiesOverviewPage({
     rooms: prop.rooms.map((room) => {
       const activeLease = room.leases[0] ?? null;
       const currentInvoice = room.invoices[0] ?? null;
+      const latestMeter = room.meterReadings[0] ?? null;
       return {
         id: room.id,
         code: room.code,
@@ -80,6 +86,15 @@ export default async function PropertiesOverviewPage({
         baseRent: Number(room.baseRent),
         status: room.status,
         note: room.note,
+        initialElec: Number(room.initialElec),
+        initialWater: Number(room.initialWater),
+        latestElec: latestMeter
+          ? Number(latestMeter.elecNew)
+          : Number(room.initialElec),
+        latestWater: latestMeter
+          ? Number(latestMeter.waterNew)
+          : Number(room.initialWater),
+        latestMeterPeriod: latestMeter?.period ?? null,
         currentInvoiceId: currentInvoice?.id ?? null,
         currentInvoiceStatus:
           currentInvoice && currentInvoice.status !== "cancelled"

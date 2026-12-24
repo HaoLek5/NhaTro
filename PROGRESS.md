@@ -4,8 +4,8 @@
 
 ## Trạng thái tổng quan
 
-- **Chặng hiện tại:** `🎉 Hoàn thành MVP v1.0.0-mvp (Chặng 0 → Chặng 5)`
-- **Trạng thái:** `🟢 Đã duyệt & Đã đẩy GitHub (tag v1.0.0-mvp)`
+- **Chặng hiện tại:** `🎉 Hoàn thành Chặng 6 (Phase 2A) — Sẵn sàng chọn Phase 2B hoặc Phase 3`
+- **Trạng thái:** `🟢 Đã duyệt & Đã đẩy GitHub`
 - **GitHub Remote:** `https://github.com/HaoLek5/NhaTro.git`
 - **Cập nhật lần cuối:** `2026-12-24`
 
@@ -21,12 +21,15 @@
 | **Chặng 3** | Chốt Điện/Nước, Lập Hoá đơn, Cổng `/hd/[slug]` + VietQR & Copy Zalo | 🟢 Đã duyệt | Đã push (`410fc03`) |
 | **Chặng 4** | Thu tiền, Sổ Chi & Báo cáo Dashboard Tổng quan | 🟢 Đã duyệt | Đã push (`26e7624`) |
 | **Chặng 5** | Unit Test, Rà soát Bảo mật/Mobile & Đóng gói MVP v1.0 | 🟢 Đã duyệt | Đã push (`v1.0.0-mvp`) |
+| **Chặng 6** | **Phase 2A**: SePay Webhook, Sự cố, Chỉ số đầu kỳ & Nhắc Zalo hàng loạt | 🟢 Đã duyệt | Đã push |
 
 *Chú thích: ⚪ Chưa bắt đầu · 🔵 Đang làm · 🟡 Chờ duyệt · 🟢 Đã duyệt & Đã push*
 
 ---
 
 ## Nhật ký Mốc đã hoàn thành (Changelog)
+
+- `2026-12-24`: **Chốt Chặng 6 (Phase 2A)** — SePay Webhook tự động đối soát (`/api/sepay/webhook`), Quản lý Sự cố (`/app/su-co` + báo hỏng từ `/hd/[slug]`), Nhắc Zalo hàng loạt (`/app/nhac-zalo`), Chỉ số điện/nước ban đầu & gần nhất trên từng phòng, và fix tự động dọn cookie phiên cũ (`/api/auth/clear-session`).
 
 - `2026-12-24`: **Release `v1.0.0-mvp`** — Chốt Chặng 5 (13/13 Unit Tests Vitest, 5 màu trạng thái phòng chuẩn MONA House, loading/error states, hướng dẫn deploy Vercel + Neon/Supabase).
 - `2026-12-24`: Chốt Chặng 4 (`26e7624`) — Thu tiền transaction, Sổ Thu chi (`/app/thu-chi`) & Báo cáo Tổng quan (`/app/bao-cao`).

@@ -8,5 +8,10 @@ export const metadata: Metadata = {
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  return <SettingsTabs user={user} />;
+  return (
+    <SettingsTabs
+      user={user}
+      appUrl={process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}
+    />
+  );
 }

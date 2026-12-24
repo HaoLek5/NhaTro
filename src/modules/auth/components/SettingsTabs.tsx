@@ -1,8 +1,21 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { CheckCircle2, CreditCard, Loader2, QrCode, User } from "lucide-react";
+import { useActionState, useState, useTransition } from "react";
 import {
+  Check,
+  CheckCircle2,
+  Copy,
+  CreditCard,
+  KeyRound,
+  Loader2,
+  QrCode,
+  RefreshCw,
+  User,
+  Webhook,
+} from "lucide-react";
+import {
+  generateSepayApiKeyAction,
+  saveSepayApiKeyAction,
   updateBankAccountAction,
   updateOwnerProfileAction,
   type ActionState,
@@ -23,12 +36,14 @@ interface SettingsTabsProps {
     bankCode: string | null;
     bankAccountNumber: string | null;
     bankAccountName: string | null;
+    sepayApiKey: string | null;
   };
+  appUrl: string;
 }
 
 const initialState: ActionState = {};
 
-export function SettingsTabs({ user }: SettingsTabsProps) {
+export function SettingsTabs({ user, appUrl }: SettingsTabsProps) {
   const [activeTab, setActiveTab] = useState<"profile" | "bank">("profile");
 
   const [profileState, profileAction, profilePending] = useActionState(
@@ -39,6 +54,10 @@ export function SettingsTabs({ user }: SettingsTabsProps) {
     updateBankAccountAction,
     initialState
   );
+  const [sepayState, sepayAction, sepayPending] = useActionState(
+    saveSepayApiKeyAction,
+    initialState
+  );
 
   const [bankCode, setBankCode] = useState(user.bankCode ?? "VCB");
   const [accountNumber, setAccountNumber] = useState(
@@ -47,6 +66,11 @@ export function SettingsTabs({ user }: SettingsTabsProps) {
   const [accountName, setAccountName] = useState(
     user.bankAccountName ?? normalizeAccountName(user.fullName)
   );
+  const [sepayApiKey, setSepayApiKey] = useState(user.sepayApiKey ?? "");
+  const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [isGeneratingKey, startGenerateKey] = useTransition();
+
+  const webhookUrl = `${appUrl.replace(/\/$/, "")}/api/sepay/webhook`;
 
   const canPreviewQr = Boolean(bankCode && accountNumber.trim().length >= 4);
   const qrPreviewUrl = canPreviewQr
@@ -322,6 +346,110 @@ export function SettingsTabs({ user }: SettingsTabsProps) {
                 Nhập số tài khoản để xem trước mã VietQR tự động.
               </div>
             )}
+          </div>
+
+          {/* Tích hợp SePay Webhook kiểu MONA House */}
+          <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xs lg:col-span-5">
+            <div className="mb-2 flex items-center gap-2">
+              <Webhook className="h-5 w-5 text-emerald-600" />
+              <h2 className="text-base font-bold text-gray-900">
+                Đối soát chuyển khoản tự động (SePay Webhook)
+              </h2>
+            </div>
+            <p className="mb-4 text-xs text-gray-500">
+              Khi khách quét mã VietQR chuyển khoản đúng nội dung (vd{" "}
+              <code>P101-T12</code>), SePay sẽ gọi Webhook dưới đây để tự động tạo phiếu thu và đổi hoá đơn sang{" "}
+              <strong>Đã trả</strong>.
+            </p>
+
+            {sepayState.error && (
+              <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+                {sepayState.error}
+              </div>
+            )}
+            {sepayState.success && (
+              <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {sepayState.success}
+              </div>
+            )}
+
+            <div className="mb-4">
+              <label className="mb-1.5 block text-xs font-medium text-gray-700">
+                Webhook URL (dán vào cấu hình SePay)
+              </label>
+              <div className="flex items-center gap-2">
+                <code className="flex-1 truncate rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-800">
+                  {webhookUrl}
+                </code>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(webhookUrl);
+                    setCopiedWebhook(true);
+                    setTimeout(() => setCopiedWebhook(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-gray-300 bg-white px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  {copiedWebhook ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  {copiedWebhook ? "Đã chép" : "Chép URL"}
+                </button>
+              </div>
+            </div>
+
+            <form action={sepayAction} className="space-y-3">
+              <div>
+                <label
+                  htmlFor="sepayApiKey"
+                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-gray-700"
+                >
+                  <KeyRound className="h-3.5 w-3.5 text-gray-400" />
+                  SePay API Key (Header:{" "}
+                  <code>Authorization: Apikey &lt;KEY&gt;</code>)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    id="sepayApiKey"
+                    name="sepayApiKey"
+                    type="text"
+                    value={sepayApiKey}
+                    onChange={(e) => setSepayApiKey(e.target.value)}
+                    placeholder="Bấm Tạo mã ngẫu nhiên hoặc nhập API Key..."
+                    className="min-w-[240px] flex-1 rounded-xl border border-gray-300 px-3.5 py-2 font-mono text-xs outline-none focus:border-emerald-600"
+                  />
+                  <button
+                    type="button"
+                    disabled={isGeneratingKey}
+                    onClick={() => {
+                      startGenerateKey(async () => {
+                        const res = await generateSepayApiKeyAction();
+                        if (res.apiKey) setSepayApiKey(res.apiKey);
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isGeneratingKey ? "animate-spin" : ""}`}
+                    />
+                    Tạo mã ngẫu nhiên
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={sepayPending}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {sepayPending && (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    )}
+                    Lưu API Key
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         </div>
       )}

@@ -145,6 +145,8 @@ export async function updateRoomAction(
     floor: formData.get("floor") ?? 1,
     baseRent: formData.get("baseRent") ?? 0,
     status: formData.get("status") || undefined,
+    initialElec: formData.get("initialElec") ?? 0,
+    initialWater: formData.get("initialWater") ?? 0,
     note: formData.get("note") ?? "",
   });
 
@@ -191,6 +193,8 @@ export async function updateRoomAction(
       floor: parsed.data.floor,
       baseRent: parsed.data.baseRent,
       status: nextStatus,
+      initialElec: parsed.data.initialElec,
+      initialWater: parsed.data.initialWater,
       note: parsed.data.note || null,
     },
   });

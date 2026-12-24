@@ -8,10 +8,12 @@ import {
   Building2,
   LogOut,
   Menu,
+  MessageSquare,
   Receipt,
   Settings,
   Users,
   Wallet,
+  Wrench,
   X,
 } from "lucide-react";
 import { logoutAction } from "@/modules/auth/actions";
@@ -31,6 +33,8 @@ interface AppShellProps {
 
 const NAV_ITEMS = [
   { href: "/app/nha", label: "Quản lý nhà", icon: Building2 },
+  { href: "/app/su-co", label: "Sự cố", icon: Wrench },
+  { href: "/app/nhac-zalo", label: "Nhắc Zalo", icon: MessageSquare },
   { href: "/app/khach-thue", label: "Khách thuê", icon: Users },
   { href: "/app/hoa-don", label: "Hoá đơn", icon: Receipt },
   { href: "/app/thu-chi", label: "Thu chi", icon: Wallet },

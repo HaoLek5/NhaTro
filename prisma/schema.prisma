@@ -58,6 +58,11 @@ enum PaymentStatus {
   cancelled
 }
 
+enum IssueStatus {
+  open
+  resolved
+}
+
 model User {
   id                  String      @id @default(uuid()) @db.Uuid
   email               String      @unique @db.VarChar(255)
@@ -69,6 +74,7 @@ model User {
   bankCode            String?     @map("bank_code") @db.VarChar(20)
   bankAccountNumber   String?     @map("bank_account_number") @db.VarChar(50)
   bankAccountName     String?     @map("bank_account_name") @db.VarChar(150)
+  sepayApiKey         String?     @unique @map("sepay_api_key") @db.VarChar(128)
   onboardingCompleted Boolean     @default(false) @map("onboarding_completed")
   createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -78,6 +84,7 @@ model User {
   invoices   Invoice[]
   payments   Payment[]
   expenses   Expense[]
+  issues     Issue[]
 
   @@map("users")
 }
@@ -104,28 +111,32 @@ model Property {
   rooms    Room[]
   invoices Invoice[]
   expenses Expense[]
+  issues   Issue[]
 
   @@index([ownerId])
   @@map("properties")
 }
 
 model Room {
-  id         String     @id @default(uuid()) @db.Uuid
-  propertyId String     @map("property_id") @db.Uuid
-  code       String     @db.VarChar(50)
-  floor      Int        @default(1) @db.SmallInt
-  baseRent   Decimal    @map("base_rent") @db.Decimal(14, 0)
-  status     RoomStatus @default(vacant)
-  note       String?
-  deletedAt  DateTime?  @map("deleted_at") @db.Timestamptz(6)
-  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt  DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id               String     @id @default(uuid()) @db.Uuid
+  propertyId       String     @map("property_id") @db.Uuid
+  code             String     @db.VarChar(50)
+  floor            Int        @default(1) @db.SmallInt
+  baseRent         Decimal    @map("base_rent") @db.Decimal(14, 0)
+  status       RoomStatus @default(vacant)
+  initialElec  Decimal    @default(0) @map("initial_elec") @db.Decimal(12, 2)
+  initialWater Decimal    @default(0) @map("initial_water") @db.Decimal(12, 2)
+  note         String?
+  deletedAt        DateTime?  @map("deleted_at") @db.Timestamptz(6)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   property      Property       @relation(fields: [propertyId], references: [id])
   leases        Lease[]
   meterReadings MeterReading[]
   invoices      Invoice[]
   expenses      Expense[]
+  issues        Issue[]
 
   @@index([propertyId, status])
   @@map("rooms")
@@ -203,6 +214,7 @@ model Invoice {
   totalAmount    Decimal       @default(0) @map("total_amount") @db.Decimal(14, 0)
   paidAmount     Decimal       @default(0) @map("paid_amount") @db.Decimal(14, 0)
   status         InvoiceStatus @default(unpaid)
+  zaloRemindedAt DateTime?     @map("zalo_reminded_at") @db.Timestamptz(6)
   note           String?
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -236,21 +248,45 @@ model InvoiceItem {
 }
 
 model Payment {
-  id        String        @id @default(uuid()) @db.Uuid
-  ownerId   String        @map("owner_id") @db.Uuid
-  invoiceId String        @map("invoice_id") @db.Uuid
-  amount    Decimal       @db.Decimal(14, 0)
-  paidAt    DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
-  method    PaymentMethod @default(bank_transfer)
-  note      String?
-  status    PaymentStatus @default(completed)
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  id           String        @id @default(uuid()) @db.Uuid
+  ownerId      String        @map("owner_id") @db.Uuid
+  invoiceId    String        @map("invoice_id") @db.Uuid
+  amount       Decimal       @db.Decimal(14, 0)
+  paidAt       DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
+  method       PaymentMethod @default(bank_transfer)
+  source       String        @default("manual") @db.VarChar(24)
+  externalTxId String?       @unique @map("external_tx_id") @db.VarChar(120)
+  note         String?
+  status       PaymentStatus @default(completed)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   owner   User    @relation(fields: [ownerId], references: [id])
   invoice Invoice @relation(fields: [invoiceId], references: [id])
 
   @@index([invoiceId, status])
   @@map("payments")
+}
+
+model Issue {
+  id             String      @id @default(uuid()) @db.Uuid
+  ownerId        String      @map("owner_id") @db.Uuid
+  propertyId     String      @map("property_id") @db.Uuid
+  roomId         String      @map("room_id") @db.Uuid
+  reportedSource String      @default("internal") @map("reported_source") @db.VarChar(24)
+  reporterName   String?     @map("reporter_name") @db.VarChar(150)
+  description    String
+  status         IssueStatus @default(open)
+  resolvedAt     DateTime?   @map("resolved_at") @db.Timestamptz(6)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner    User     @relation(fields: [ownerId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  room     Room     @relation(fields: [roomId], references: [id])
+
+  @@index([ownerId, status])
+  @@index([roomId])
+  @@map("issues")
 }
 
 model Expense {

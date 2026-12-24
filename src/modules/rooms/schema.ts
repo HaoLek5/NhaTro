@@ -23,5 +23,7 @@ export const updateRoomSchema = z.object({
   floor: z.coerce.number().int().min(0).max(99),
   baseRent: z.coerce.number().min(0, "Tiền phòng không được âm"),
   status: z.enum(["vacant", "occupied", "maintenance"]).optional(),
+  initialElec: z.coerce.number().min(0).default(0),
+  initialWater: z.coerce.number().min(0).default(0),
   note: z.string().trim().max(500).optional().or(z.literal("")),
 });

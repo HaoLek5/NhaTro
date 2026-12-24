@@ -12,6 +12,8 @@ export const checkInSchema = z.object({
   depositAmount: z.coerce.number().min(0, "Tiền cọc không được âm"),
   occupantsCount: z.coerce.number().int().min(1, "Tối thiểu 1 người").max(20),
   motorbikeCount: z.coerce.number().int().min(0).max(20),
+  initialElec: z.coerce.number().min(0).optional(),
+  initialWater: z.coerce.number().min(0).optional(),
   internetOverride: z.string().optional().or(z.literal("")),
   trashOverride: z.string().optional().or(z.literal("")),
   serviceOverride: z.string().optional().or(z.literal("")),

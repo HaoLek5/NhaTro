@@ -42,6 +42,7 @@ export async function getCurrentUser() {
       bankCode: true,
       bankAccountNumber: true,
       bankAccountName: true,
+      sepayApiKey: true,
       onboardingCompleted: true,
       createdAt: true,
     },
@@ -49,9 +50,31 @@ export async function getCurrentUser() {
 }
 
 export async function requireUser() {
-  const user = await getCurrentUser();
-  if (!user) {
+  const userId = await getSessionUserId();
+  if (!userId) {
     redirect("/login");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      fullName: true,
+      displayName: true,
+      salutation: true,
+      phone: true,
+      bankCode: true,
+      bankAccountNumber: true,
+      bankAccountName: true,
+      sepayApiKey: true,
+      onboardingCompleted: true,
+      createdAt: true,
+    },
+  });
+
+  if (!user) {
+    redirect("/api/auth/clear-session");
   }
   return user;
 }

@@ -47,19 +47,59 @@ async function main() {
 
   const rooms = await Promise.all([
     prisma.room.create({
-      data: { propertyId: property.id, code: "101", floor: 1, baseRent: 3500000, status: "occupied" },
+      data: {
+        propertyId: property.id,
+        code: "101",
+        floor: 1,
+        baseRent: 3500000,
+        status: "occupied",
+        initialElec: 1250,
+        initialWater: 42,
+      },
     }),
     prisma.room.create({
-      data: { propertyId: property.id, code: "102", floor: 1, baseRent: 3500000, status: "occupied" },
+      data: {
+        propertyId: property.id,
+        code: "102",
+        floor: 1,
+        baseRent: 3500000,
+        status: "occupied",
+        initialElec: 840,
+        initialWater: 28,
+      },
     }),
     prisma.room.create({
-      data: { propertyId: property.id, code: "201", floor: 2, baseRent: 3800000, status: "occupied" },
+      data: {
+        propertyId: property.id,
+        code: "201",
+        floor: 2,
+        baseRent: 3800000,
+        status: "occupied",
+        initialElec: 2100,
+        initialWater: 65,
+      },
     }),
     prisma.room.create({
-      data: { propertyId: property.id, code: "202", floor: 2, baseRent: 3800000, status: "vacant" },
+      data: {
+        propertyId: property.id,
+        code: "202",
+        floor: 2,
+        baseRent: 3800000,
+        status: "vacant",
+        initialElec: 500,
+        initialWater: 15,
+      },
     }),
     prisma.room.create({
-      data: { propertyId: property.id, code: "203", floor: 2, baseRent: 3800000, status: "maintenance" },
+      data: {
+        propertyId: property.id,
+        code: "203",
+        floor: 2,
+        baseRent: 3800000,
+        status: "maintenance",
+        initialElec: 320,
+        initialWater: 10,
+      },
     }),
   ]);
 

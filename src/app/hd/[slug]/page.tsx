@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { formatPeriodLabel, formatVnd } from "@/lib/format";
 import { buildVietQrUrl } from "@/lib/vietqr";
 import { PrintInvoiceButton } from "@/modules/invoices/components/PrintInvoiceButton";
+import { TenantPortalWidgets } from "@/modules/issues/components/TenantPortalWidgets";
 
 export const metadata: Metadata = {
   title: "Hoá đơn tiền phòng",
@@ -218,6 +219,9 @@ export default async function PublicInvoicePortalPage({
             </div>
           </div>
         </div>
+
+        {/* Tiện ích khách thuê: Báo hư hỏng / Sự cố */}
+        <TenantPortalWidgets slug={slug} />
       </div>
     </main>
   );

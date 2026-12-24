@@ -1,6 +1,7 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
@@ -186,4 +187,52 @@ export async function updateBankAccountAction(
 
   revalidatePath("/app/cai-dat");
   return { success: "Đã lưu tài khoản ngân hàng nhận VietQR." };
+}
+
+export async function generateSepayApiKeyAction(): Promise<{
+  apiKey?: string;
+  success?: string;
+  error?: string;
+}> {
+  const user = await requireUser();
+  const apiKey = `nha_${crypto.randomBytes(18).toString("hex")}`;
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { sepayApiKey: apiKey },
+  });
+
+  revalidatePath("/app/cai-dat");
+  return {
+    apiKey,
+    success: "Đã tạo mã bí mật SePay Webhook mới.",
+  };
+}
+
+export async function saveSepayApiKeyAction(
+  _prevState: ActionState,
+  formData: FormData
+): Promise<ActionState> {
+  const user = await requireUser();
+  const rawKey = String(formData.get("sepayApiKey") ?? "").trim();
+
+  if (rawKey.length > 0 && rawKey.length < 12) {
+    return { error: "API Key cần tối thiểu 12 ký tự (hoặc để trống để tắt)." };
+  }
+
+  try {
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { sepayApiKey: rawKey || null },
+    });
+  } catch {
+    return { error: "Mã API Key này đã được sử dụng. Vui lòng tạo mã khác." };
+  }
+
+  revalidatePath("/app/cai-dat");
+  return {
+    success: rawKey
+      ? "Đã lưu cấu hình SePay Webhook."
+      : "Đã tắt cấu hình SePay Webhook.",
+  };
 }

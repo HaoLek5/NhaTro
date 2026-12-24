@@ -92,7 +92,6 @@ export function BatchMeterForm({
     });
   }
 
-  // Group by floor
   const floorMap = new Map<number, MeterRoomRow[]>();
   for (const r of rows) {
     const list = floorMap.get(r.floor) ?? [];
@@ -373,7 +372,6 @@ export function BatchMeterForm({
             </section>
           ))}
 
-          {/* Sticky bottom action bar */}
           <div className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
             <button
               type="button"

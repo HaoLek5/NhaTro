@@ -50,6 +50,15 @@ export async function checkInTenantAction(
     depositAmount: formData.get("depositAmount") ?? 0,
     occupantsCount: formData.get("occupantsCount") ?? 1,
     motorbikeCount: formData.get("motorbikeCount") ?? 0,
+    initialElec:
+      formData.get("initialElec") !== null && formData.get("initialElec") !== ""
+        ? formData.get("initialElec")
+        : undefined,
+    initialWater:
+      formData.get("initialWater") !== null &&
+      formData.get("initialWater") !== ""
+        ? formData.get("initialWater")
+        : undefined,
     internetOverride: formData.get("internetOverride") ?? "",
     trashOverride: formData.get("trashOverride") ?? "",
     serviceOverride: formData.get("serviceOverride") ?? "",
@@ -107,7 +116,15 @@ export async function checkInTenantAction(
 
     await tx.room.update({
       where: { id: room.id },
-      data: { status: "occupied" },
+      data: {
+        status: "occupied",
+        ...(parsed.data.initialElec !== undefined
+          ? { initialElec: parsed.data.initialElec }
+          : {}),
+        ...(parsed.data.initialWater !== undefined
+          ? { initialWater: parsed.data.initialWater }
+          : {}),
+      },
     });
   });
 
@@ -131,6 +148,15 @@ export async function updateLeaseAction(
     depositAmount: formData.get("depositAmount") ?? 0,
     occupantsCount: formData.get("occupantsCount") ?? 1,
     motorbikeCount: formData.get("motorbikeCount") ?? 0,
+    initialElec:
+      formData.get("initialElec") !== null && formData.get("initialElec") !== ""
+        ? formData.get("initialElec")
+        : undefined,
+    initialWater:
+      formData.get("initialWater") !== null &&
+      formData.get("initialWater") !== ""
+        ? formData.get("initialWater")
+        : undefined,
     internetOverride: formData.get("internetOverride") ?? "",
     trashOverride: formData.get("trashOverride") ?? "",
     serviceOverride: formData.get("serviceOverride") ?? "",

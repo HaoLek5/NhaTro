@@ -53,6 +53,11 @@ export interface SerializedRoom {
   baseRent: number;
   status: "vacant" | "occupied" | "maintenance";
   note: string | null;
+  initialElec: number;
+  initialWater: number;
+  latestElec: number;
+  latestWater: number;
+  latestMeterPeriod: string | null;
   activeLease: SerializedLease | null;
   currentInvoiceId?: string | null;
   currentInvoiceStatus?: "unpaid" | "partial" | "overdue" | "paid" | null;
@@ -119,6 +124,8 @@ export function RoomDetailPanel({
   const [ciDeposit, setCiDeposit] = useState(room.baseRent);
   const [ciOccupants, setCiOccupants] = useState(1);
   const [ciMotorbikes, setCiMotorbikes] = useState(1);
+  const [ciInitialElec, setCiInitialElec] = useState(room.latestElec);
+  const [ciInitialWater, setCiInitialWater] = useState(room.latestWater);
   const [ciInternetOverride, setCiInternetOverride] = useState("");
   const [ciTrashOverride, setCiTrashOverride] = useState("");
   const [ciServiceOverride, setCiServiceOverride] = useState("");
@@ -144,6 +151,8 @@ export function RoomDetailPanel({
     fd.set("depositAmount", String(ciDeposit));
     fd.set("occupantsCount", String(ciOccupants));
     fd.set("motorbikeCount", String(ciMotorbikes));
+    fd.set("initialElec", String(ciInitialElec));
+    fd.set("initialWater", String(ciInitialWater));
     fd.set("internetOverride", ciInternetOverride);
     fd.set("trashOverride", ciTrashOverride);
     fd.set("serviceOverride", ciServiceOverride);
@@ -485,6 +494,25 @@ export function RoomDetailPanel({
                     </span>
                   )}
                 </div>
+
+                {/* Chỉ số điện / nước gần nhất */}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/70 px-3 py-2 text-xs text-amber-900">
+                  <span>
+                    Điện gần nhất:{" "}
+                    <strong>{room.latestElec} kWh</strong>
+                    {propertyFees.waterMode === "per_m3" && (
+                      <>
+                        {" "}
+                        · Nước: <strong>{room.latestWater} m³</strong>
+                      </>
+                    )}
+                  </span>
+                  <span className="text-[11px] text-amber-700">
+                    {room.latestMeterPeriod
+                      ? `Kỳ ${formatPeriodLabel(room.latestMeterPeriod)}`
+                      : "Số ban đầu"}
+                  </span>
+                </div>
               </div>
 
               {/* Phí cơ bản kèm badge nguồn gốc kiểu MONA House */}
@@ -816,6 +844,40 @@ export function RoomDetailPanel({
                     </div>
                   </div>
 
+                  {/* Số điện/nước bàn giao lúc nhận phòng */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Số điện bàn giao (kWh)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={ciInitialElec}
+                        onChange={(e) =>
+                          setCiInitialElec(Number(e.target.value) || 0)
+                        }
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Số nước bàn giao (m³)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step="any"
+                        value={ciInitialWater}
+                        onChange={(e) =>
+                          setCiInitialWater(Number(e.target.value) || 0)
+                        }
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+                  </div>
+
                   {/* Ghi đè dịch vụ tuỳ chọn */}
                   <div className="rounded-xl border border-gray-200 bg-gray-50/70 p-3">
                     <p className="mb-2 text-xs font-semibold text-gray-700">
@@ -1127,6 +1189,35 @@ export function RoomDetailPanel({
                   defaultValue={room.baseRent}
                   className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Số điện ban đầu (kWh)
+                  </label>
+                  <input
+                    name="initialElec"
+                    type="number"
+                    min={0}
+                    step="any"
+                    defaultValue={room.initialElec}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-gray-700">
+                    Số nước ban đầu (m³)
+                  </label>
+                  <input
+                    name="initialWater"
+                    type="number"
+                    min={0}
+                    step="any"
+                    defaultValue={room.initialWater}
+                    className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
               </div>
 
               {!isOccupied && (

@@ -67,14 +67,14 @@ export default async function PropertyMeterPage({
       ? Number(currentMeter.elecOld)
       : prevMeter
         ? Number(prevMeter.elecNew)
-        : 0;
+        : Number(room.initialElec);
     const elecNew = currentMeter ? Number(currentMeter.elecNew) : elecOld;
 
     const waterOld = currentMeter
       ? Number(currentMeter.waterOld)
       : prevMeter
         ? Number(prevMeter.waterNew)
-        : 0;
+        : Number(room.initialWater);
     const waterNew = currentMeter ? Number(currentMeter.waterNew) : waterOld;
 
     return {

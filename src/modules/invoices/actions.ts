@@ -209,3 +209,22 @@ export async function regenerateInvoiceSlugAction(
     publicSlug: newSlug,
   };
 }
+
+export async function markInvoiceRemindedAction(
+  invoiceId: string
+): Promise<InvoiceActionResult> {
+  const user = await requireUser();
+  const invoice = await prisma.invoice.findFirst({
+    where: { id: invoiceId, ownerId: user.id },
+    select: { id: true },
+  });
+  if (!invoice) return { error: "Không tìm thấy hoá đơn." };
+
+  await prisma.invoice.update({
+    where: { id: invoice.id },
+    data: { zaloRemindedAt: new Date() },
+  });
+
+  revalidatePath("/app/nhac-zalo");
+  return { success: "Đã ghi nhận thời điểm nhắc Zalo." };
+}
