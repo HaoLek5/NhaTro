@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  allocateDepositToInvoices,
   buildInvoiceDraftItems,
   buildTransferCode,
   buildZaloReminderMessage,
+  calculatePropertyNetProfit,
   calculateRentItem,
   computeDueDate,
   deriveInvoiceStatus,
@@ -30,6 +32,9 @@ describe("calculations — kỳ & ngày hạn", () => {
     expect(computeDueDate("2026-12", 5).toISOString().slice(0, 10)).toBe(
       "2026-12-05"
     );
+    expect(
+      computeDueDate("2026-12", 5, "advance_rent").toISOString().slice(0, 10)
+    ).toBe("2027-01-05");
   });
 
   it("tạo mã chuyển khoản chuẩn in hoa không dấu", () => {
@@ -47,6 +52,14 @@ describe("calculations — tiền phòng & proration", () => {
     });
     expect(item.amount).toBe(3500000);
     expect(item.label).toBe("Tiền phòng T12/2026");
+
+    const advanceItem = calculateRentItem({
+      monthlyRent: 3500000,
+      moveInDate: new Date("2026-06-15"),
+      period: "2026-12",
+      billingMode: "advance_rent",
+    });
+    expect(advanceItem.label).toBe("Tiền phòng T1/2027");
   });
 
   it("tính proration làm tròn nghìn đồng khi khách vào giữa tháng", () => {
@@ -196,5 +209,59 @@ describe("calculations — trạng thái hoá đơn & tin nhắn Zalo", () => {
     expect(msg).toContain("P101-T12");
     expect(msg).toContain("https://example.com/hd/abc123");
     expect(msg).toContain("Còn thiếu");
+  });
+});
+
+describe("calculations — lời/lỗ nhà thuê lại (Sublease)", () => {
+  it("trừ tiền thuê chủ gốc khi nhà bật isSubleased", () => {
+    const res = calculatePropertyNetProfit({
+      collected: 20000000,
+      operatingExpense: 1500000,
+      isSubleased: true,
+      masterLandlordRent: 12000000,
+    });
+    expect(res.subleaseCost).toBe(12000000);
+    expect(res.netProfit).toBe(6500000);
+  });
+
+  it("không trừ tiền thuê chủ gốc khi nhà không phải thuê lại", () => {
+    const res = calculatePropertyNetProfit({
+      collected: 20000000,
+      operatingExpense: 1500000,
+      isSubleased: false,
+      masterLandlordRent: 12000000,
+    });
+    expect(res.subleaseCost).toBe(0);
+    expect(res.netProfit).toBe(18500000);
+  });
+});
+
+describe("calculations — cấn trừ tiền cọc khi rời phòng (FIFO)", () => {
+  it("cấn trừ đủ hết nợ và hoàn lại phần cọc dư", () => {
+    const res = allocateDepositToInvoices(3500000, [
+      { id: "inv-1", remaining: 1500000 },
+      { id: "inv-2", remaining: 1000000 },
+    ]);
+    expect(res.allocations).toEqual([
+      { invoiceId: "inv-1", amount: 1500000 },
+      { invoiceId: "inv-2", amount: 1000000 },
+    ]);
+    expect(res.totalAllocated).toBe(2500000);
+    expect(res.remainingDepositToRefund).toBe(1000000);
+    expect(res.remainingUnpaidDebt).toBe(0);
+  });
+
+  it("cấn trừ một phần khi nợ lớn hơn tiền cọc (khách bùng)", () => {
+    const res = allocateDepositToInvoices(3500000, [
+      { id: "inv-1", remaining: 2000000 },
+      { id: "inv-2", remaining: 2500000 },
+    ]);
+    expect(res.allocations).toEqual([
+      { invoiceId: "inv-1", amount: 2000000 },
+      { invoiceId: "inv-2", amount: 1500000 },
+    ]);
+    expect(res.totalAllocated).toBe(3500000);
+    expect(res.remainingDepositToRefund).toBe(0);
+    expect(res.remainingUnpaidDebt).toBe(1000000);
   });
 });

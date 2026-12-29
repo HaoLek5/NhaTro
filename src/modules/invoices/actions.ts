@@ -62,8 +62,14 @@ export async function generateSingleInvoiceAction(payload: {
   }
 
   const meter = room.meterReadings[0];
+  const billingMode =
+    room.property.billingMode === "advance_rent"
+      ? ("advance_rent" as const)
+      : ("same_period" as const);
+
   const draftItems = buildInvoiceDraftItems({
     period,
+    billingMode,
     moveInDate: activeLease.moveInDate,
     monthlyRent: Number(activeLease.monthlyRent),
     occupantsCount: activeLease.occupantsCount,
@@ -94,7 +100,7 @@ export async function generateSingleInvoiceAction(payload: {
   });
 
   const totalAmount = draftItems.reduce((sum, item) => sum + item.amount, 0);
-  const dueDate = computeDueDate(period, room.property.dueDay);
+  const dueDate = computeDueDate(period, room.property.dueDay, billingMode);
   const status = deriveInvoiceStatus({ totalAmount, paidAmount: 0, dueDate });
 
   const invoice = await prisma.invoice.create({

@@ -1,6 +1,7 @@
 import { formatPeriodLabel, formatVnd } from "@/lib/format";
 
 export type WaterMode = "fixed" | "per_person" | "per_m3";
+export type BillingMode = "advance_rent" | "same_period";
 
 export interface DraftInvoiceItem {
   itemType: "rent" | "elec" | "water" | "service" | "parking" | "surcharge";
@@ -24,10 +25,24 @@ export function getPreviousPeriod(period: string): string {
   return `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, "0")}`;
 }
 
-export function computeDueDate(period: string, dueDay: number): Date {
+export function getNextPeriod(period: string): string {
   const [y, m] = period.split("-").map(Number);
-  const daysInMonth = getDaysInPeriod(period);
-  const day = dueDay === 0 ? daysInMonth : Math.min(Math.max(dueDay, 1), daysInMonth);
+  if (!y || !m) return period;
+  const next = new Date(y, m, 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export function computeDueDate(
+  period: string,
+  dueDay: number,
+  billingMode: BillingMode = "same_period"
+): Date {
+  const targetPeriod =
+    billingMode === "advance_rent" ? getNextPeriod(period) : period;
+  const [y, m] = targetPeriod.split("-").map(Number);
+  const daysInMonth = getDaysInPeriod(targetPeriod);
+  const day =
+    dueDay === 0 ? daysInMonth : Math.min(Math.max(dueDay, 1), daysInMonth);
   return new Date(Date.UTC(y, m - 1, day));
 }
 
@@ -41,8 +56,14 @@ export function calculateRentItem(params: {
   monthlyRent: number;
   moveInDate: Date;
   period: string;
+  billingMode?: BillingMode;
 }): DraftInvoiceItem {
-  const { monthlyRent, moveInDate, period } = params;
+  const {
+    monthlyRent,
+    moveInDate,
+    period,
+    billingMode = "same_period",
+  } = params;
   const [year, month] = period.split("-").map(Number);
   const totalDays = getDaysInPeriod(period);
 
@@ -64,9 +85,12 @@ export function calculateRentItem(params: {
     };
   }
 
+  const rentPeriod =
+    billingMode === "advance_rent" ? getNextPeriod(period) : period;
+
   return {
     itemType: "rent",
-    label: `Tiền phòng ${formatPeriodLabel(period)}`,
+    label: `Tiền phòng ${formatPeriodLabel(rentPeriod)}`,
     quantity: 1,
     unitPrice: monthlyRent,
     amount: monthlyRent,
@@ -76,6 +100,7 @@ export function calculateRentItem(params: {
 
 export function buildInvoiceDraftItems(params: {
   period: string;
+  billingMode?: BillingMode;
   moveInDate: Date;
   monthlyRent: number;
   occupantsCount: number;
@@ -99,6 +124,7 @@ export function buildInvoiceDraftItems(params: {
 }): DraftInvoiceItem[] {
   const {
     period,
+    billingMode = "same_period",
     moveInDate,
     monthlyRent,
     occupantsCount,
@@ -112,7 +138,12 @@ export function buildInvoiceDraftItems(params: {
   let sort = 1;
 
   // 1. Tiền phòng
-  const rentItem = calculateRentItem({ monthlyRent, moveInDate, period });
+  const rentItem = calculateRentItem({
+    monthlyRent,
+    moveInDate,
+    period,
+    billingMode,
+  });
   items.push({ ...rentItem, sortOrder: sort++ });
 
   // 2. Tiền điện
@@ -282,4 +313,52 @@ export function buildZaloReminderMessage(params: {
 
   lines.push(`Xem chi tiết & quét mã QR tại: ${params.publicUrl}`);
   return lines.join("\n");
+}
+
+export function calculatePropertyNetProfit(params: {
+  collected: number;
+  operatingExpense: number;
+  isSubleased: boolean;
+  masterLandlordRent: number;
+}): { subleaseCost: number; netProfit: number } {
+  const subleaseCost = params.isSubleased
+    ? Math.max(0, Math.round(params.masterLandlordRent))
+    : 0;
+  return {
+    subleaseCost,
+    netProfit: params.collected - params.operatingExpense - subleaseCost,
+  };
+}
+
+export function allocateDepositToInvoices(
+  depositAmount: number,
+  unpaidInvoices: { id: string; remaining: number }[]
+): {
+  allocations: { invoiceId: string; amount: number }[];
+  totalAllocated: number;
+  remainingDepositToRefund: number;
+  remainingUnpaidDebt: number;
+} {
+  let availableDeposit = Math.max(0, Math.round(depositAmount));
+  const allocations: { invoiceId: string; amount: number }[] = [];
+  let totalAllocated = 0;
+  let totalDebt = 0;
+
+  for (const inv of unpaidInvoices) {
+    const rem = Math.max(0, Math.round(inv.remaining));
+    totalDebt += rem;
+    if (rem <= 0 || availableDeposit <= 0) continue;
+
+    const applied = Math.min(availableDeposit, rem);
+    allocations.push({ invoiceId: inv.id, amount: applied });
+    availableDeposit -= applied;
+    totalAllocated += applied;
+  }
+
+  return {
+    allocations,
+    totalAllocated,
+    remainingDepositToRefund: availableDeposit,
+    remainingUnpaidDebt: Math.max(0, totalDebt - totalAllocated),
+  };
 }

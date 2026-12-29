@@ -27,6 +27,11 @@ export interface PropertyFormData {
   serviceFee: number;
   motorbikeFee: number;
   dueDay: number;
+  billingMode?: "advance_rent" | "same_period";
+  isSubleased?: boolean;
+  masterLandlordRent?: number;
+  masterLandlordName?: string;
+  masterLandlordPhone?: string;
   note: string;
 }
 
@@ -47,6 +52,12 @@ export function PropertyForm({
   const [state, formAction, pending] = useActionState(actionFn, initialState);
   const [waterMode, setWaterMode] = useState<"fixed" | "per_person" | "per_m3">(
     initialData?.waterMode ?? "per_person"
+  );
+  const [billingMode, setBillingMode] = useState<
+    "advance_rent" | "same_period"
+  >(initialData?.billingMode ?? "advance_rent");
+  const [isSubleased, setIsSubleased] = useState(
+    initialData?.isSubleased ?? false
   );
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [isDeleting, startDelete] = useTransition();
@@ -226,6 +237,60 @@ export function PropertyForm({
               </div>
             </div>
 
+            {/* Kiểu tính kỳ hoá đơn */}
+            <div>
+              <span className="mb-2 block text-sm font-medium text-gray-700">
+                Kiểu tính kỳ hoá đơn
+              </span>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <label
+                  className={`flex cursor-pointer flex-col rounded-xl border p-3 transition ${
+                    billingMode === "advance_rent"
+                      ? "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600/15"
+                      : "border-gray-200 bg-white hover:bg-gray-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="billingMode"
+                    value="advance_rent"
+                    checked={billingMode === "advance_rent"}
+                    onChange={() => setBillingMode("advance_rent")}
+                    className="sr-only"
+                  />
+                  <span className="text-sm font-semibold text-gray-900">
+                    Thu đầu tháng (Phổ biến)
+                  </span>
+                  <span className="mt-0.5 text-xs text-gray-500">
+                    Tiền phòng tháng tới + Điện/nước & dịch vụ tháng vừa qua
+                  </span>
+                </label>
+
+                <label
+                  className={`flex cursor-pointer flex-col rounded-xl border p-3 transition ${
+                    billingMode === "same_period"
+                      ? "border-emerald-600 bg-emerald-50 ring-2 ring-emerald-600/15"
+                      : "border-gray-200 bg-white hover:bg-gray-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="billingMode"
+                    value="same_period"
+                    checked={billingMode === "same_period"}
+                    onChange={() => setBillingMode("same_period")}
+                    className="sr-only"
+                  />
+                  <span className="text-sm font-semibold text-gray-900">
+                    Thu cuối tháng (Cùng kỳ)
+                  </span>
+                  <span className="mt-0.5 text-xs text-gray-500">
+                    Tiền phòng + Điện/nước & dịch vụ tính gộp trong cùng 1 tháng
+                  </span>
+                </label>
+              </div>
+            </div>
+
             {/* Chế độ tính nước kiểu MONA House */}
             <div>
               <span className="mb-2 block text-sm font-medium text-gray-700">
@@ -348,6 +413,84 @@ export function PropertyForm({
               </div>
             </div>
           </div>
+        </section>
+
+        {/* Bước 3: Tiền thuê nhà (Thuê lại / Sublease) kiểu MONA House */}
+        <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-xs">
+          <h2 className="mb-3 text-base font-bold text-gray-900">
+            3. Tiền thuê nhà (Thuê lại / Sublease)
+          </h2>
+
+          <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm font-medium text-gray-800">
+            <input
+              type="checkbox"
+              name="isSubleased"
+              checked={isSubleased}
+              onChange={(e) => setIsSubleased(e.target.checked)}
+              className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-600"
+            />
+            Nhà này tôi thuê lại của chủ khác để cho thuê lại
+          </label>
+          <p className="mt-1 text-xs text-gray-500">
+            Khi bật, tiền thuê trả chủ gốc mỗi tháng sẽ tự động trừ vào Lời / Lỗ thực tế trên Báo cáo tổng quan.
+          </p>
+
+          {isSubleased && (
+            <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="masterLandlordRent"
+                  className="mb-1.5 block text-xs font-semibold text-amber-950"
+                >
+                  Tiền trả chủ gốc / tháng (đ){" "}
+                  <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="masterLandlordRent"
+                  name="masterLandlordRent"
+                  type="number"
+                  min={0}
+                  step={500000}
+                  required={isSubleased}
+                  defaultValue={initialData?.masterLandlordRent ?? 0}
+                  placeholder="Ví dụ: 12000000"
+                  className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm font-semibold outline-none focus:border-emerald-600"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="masterLandlordName"
+                  className="mb-1.5 block text-xs font-medium text-gray-700"
+                >
+                  Tên chủ nhà gốc (tuỳ chọn)
+                </label>
+                <input
+                  id="masterLandlordName"
+                  name="masterLandlordName"
+                  type="text"
+                  defaultValue={initialData?.masterLandlordName ?? ""}
+                  placeholder="Chú Hùng"
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="masterLandlordPhone"
+                  className="mb-1.5 block text-xs font-medium text-gray-700"
+                >
+                  SĐT chủ gốc (tuỳ chọn)
+                </label>
+                <input
+                  id="masterLandlordPhone"
+                  name="masterLandlordPhone"
+                  type="tel"
+                  defaultValue={initialData?.masterLandlordPhone ?? ""}
+                  placeholder="0909123456"
+                  className="w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                />
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Actions */}

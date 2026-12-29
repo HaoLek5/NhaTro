@@ -12,6 +12,7 @@ export interface PropertyActionState {
 }
 
 function extractPropertyForm(formData: FormData) {
+  const isSubleased = formData.get("isSubleased") === "on";
   return propertySchema.safeParse({
     name: formData.get("name"),
     address: formData.get("address") ?? "",
@@ -23,6 +24,17 @@ function extractPropertyForm(formData: FormData) {
     serviceFee: formData.get("serviceFee") ?? 0,
     motorbikeFee: formData.get("motorbikeFee") ?? 0,
     dueDay: formData.get("dueDay") ?? 5,
+    billingMode: formData.get("billingMode") ?? "advance_rent",
+    isSubleased,
+    masterLandlordRent: isSubleased
+      ? (formData.get("masterLandlordRent") ?? 0)
+      : 0,
+    masterLandlordName: isSubleased
+      ? (formData.get("masterLandlordName") ?? "")
+      : "",
+    masterLandlordPhone: isSubleased
+      ? (formData.get("masterLandlordPhone") ?? "")
+      : "",
     note: formData.get("note") ?? "",
   });
 }
@@ -51,6 +63,17 @@ export async function createPropertyAction(
       serviceFee: parsed.data.serviceFee,
       motorbikeFee: parsed.data.motorbikeFee,
       dueDay: parsed.data.dueDay,
+      billingMode: parsed.data.billingMode,
+      isSubleased: parsed.data.isSubleased,
+      masterLandlordRent: parsed.data.isSubleased
+        ? parsed.data.masterLandlordRent
+        : 0,
+      masterLandlordName: parsed.data.isSubleased
+        ? parsed.data.masterLandlordName || null
+        : null,
+      masterLandlordPhone: parsed.data.isSubleased
+        ? parsed.data.masterLandlordPhone || null
+        : null,
       note: parsed.data.note || null,
     },
   });
@@ -92,11 +115,23 @@ export async function updatePropertyAction(
       serviceFee: parsed.data.serviceFee,
       motorbikeFee: parsed.data.motorbikeFee,
       dueDay: parsed.data.dueDay,
+      billingMode: parsed.data.billingMode,
+      isSubleased: parsed.data.isSubleased,
+      masterLandlordRent: parsed.data.isSubleased
+        ? parsed.data.masterLandlordRent
+        : 0,
+      masterLandlordName: parsed.data.isSubleased
+        ? parsed.data.masterLandlordName || null
+        : null,
+      masterLandlordPhone: parsed.data.isSubleased
+        ? parsed.data.masterLandlordPhone || null
+        : null,
       note: parsed.data.note || null,
     },
   });
 
   revalidatePath("/app/nha");
+  revalidatePath("/app/bao-cao");
   revalidatePath(`/app/nha/${propertyId}/sua`);
   return { success: "Đã lưu thay đổi thông tin nhà trọ." };
 }

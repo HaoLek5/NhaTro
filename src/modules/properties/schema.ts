@@ -15,6 +15,11 @@ export const propertySchema = z.object({
   serviceFee: nonNegativeNumber,
   motorbikeFee: nonNegativeNumber,
   dueDay: z.coerce.number().int().min(0).max(28),
+  billingMode: z.enum(["advance_rent", "same_period"]).default("advance_rent"),
+  isSubleased: z.boolean().default(false),
+  masterLandlordRent: nonNegativeNumber.default(0),
+  masterLandlordName: z.string().trim().max(150).optional().or(z.literal("")),
+  masterLandlordPhone: z.string().trim().max(20).optional().or(z.literal("")),
   note: z.string().trim().max(1000).optional().or(z.literal("")),
 });
 

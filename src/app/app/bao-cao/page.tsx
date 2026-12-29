@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertCircle, CalendarClock, TrendingUp } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { calculatePropertyNetProfit } from "@/lib/calculations";
 import { formatPeriodLabel, formatVnd, getCurrentPeriod } from "@/lib/format";
 
 export const metadata: Metadata = {
@@ -87,13 +88,12 @@ export default async function ReportsPage({
     billedTotal > 0 ? Math.round((collectedTotal / billedTotal) * 100) : 0;
 
   const expenseTotal = expenses.reduce((s, e) => s + Number(e.amount), 0);
-  const netProfit = collectedTotal - expenseTotal;
 
   const unpaidInvoices = invoices.filter(
     (inv) => Number(inv.totalAmount) - Number(inv.paidAmount) > 0
   );
 
-  // Breakdown theo từng nhà
+  // Breakdown theo từng nhà (có trừ tiền thuê chủ gốc cho nhà Sublease)
   const propertyRows = properties.map((prop) => {
     const propInvoices = invoices.filter((i) => i.propertyId === prop.id);
     const propExpenses = expenses.filter((e) => e.propertyId === prop.id);
@@ -105,10 +105,17 @@ export default async function ReportsPage({
     const debt = Math.max(0, billed - collected);
     const exp = propExpenses.reduce((s, e) => s + Number(e.amount), 0);
     const occ = prop.rooms.filter((r) => r.status === "occupied").length;
+    const { subleaseCost, netProfit: net } = calculatePropertyNetProfit({
+      collected,
+      operatingExpense: exp,
+      isSubleased: prop.isSubleased,
+      masterLandlordRent: Number(prop.masterLandlordRent),
+    });
 
     return {
       id: prop.id,
       name: prop.name,
+      isSubleased: prop.isSubleased,
       occupied: occ,
       totalRooms: prop.rooms.length,
       invoiceCount: propInvoices.length,
@@ -116,9 +123,13 @@ export default async function ReportsPage({
       collected,
       debt,
       expense: exp,
-      net: collected - exp,
+      subleaseCost,
+      net,
     };
   });
+
+  const subleaseTotal = propertyRows.reduce((s, r) => s + r.subleaseCost, 0);
+  const netProfit = collectedTotal - expenseTotal - subleaseTotal;
 
   const generalExpense = expenses
     .filter((e) => !e.propertyId)
@@ -196,20 +207,21 @@ export default async function ReportsPage({
 
         <div className="rounded-2xl border border-gray-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-medium text-gray-500">
-            Chi phí vận hành
+            Chi vận hành & Thuê gốc
           </p>
           <p className="mt-1.5 text-2xl font-bold text-gray-900">
-            {formatVnd(expenseTotal)}
+            {formatVnd(expenseTotal + subleaseTotal)}
           </p>
           <p className="mt-0.5 text-xs text-gray-500">
-            {expenses.length} khoản chi trong tháng
+            Chi vặt: {formatVnd(expenseTotal)}
+            {subleaseTotal > 0 ? ` · Thuê gốc: ${formatVnd(subleaseTotal)}` : ""}
           </p>
         </div>
 
         <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-xs">
           <p className="flex items-center gap-1 text-xs font-semibold text-emerald-800">
             <TrendingUp className="h-3.5 w-3.5" />
-            Lời / Lỗ (Thu − Chi)
+            Lời / Lỗ thực
           </p>
           <p
             className={`mt-1.5 text-2xl font-bold ${
@@ -219,7 +231,7 @@ export default async function ReportsPage({
             {formatVnd(netProfit)}
           </p>
           <p className="mt-0.5 text-xs text-emerald-800/80">
-            Tiền mặt ròng kỳ {formatPeriodLabel(period)}
+            Đã thu − Chi vặt{subleaseTotal > 0 ? " − Thuê chủ gốc" : ""}
           </p>
         </div>
       </div>
@@ -240,15 +252,21 @@ export default async function ReportsPage({
                 <th className="px-4 py-3">Doanh thu lập</th>
                 <th className="px-4 py-3">Đã thu</th>
                 <th className="px-4 py-3">Còn nợ</th>
-                <th className="px-4 py-3">Chi phí</th>
-                <th className="px-4 py-3 text-right">Thu − Chi</th>
+                <th className="px-4 py-3">Chi vặt</th>
+                <th className="px-4 py-3">Thuê chủ gốc</th>
+                <th className="px-4 py-3 text-right">Lời / Lỗ thực</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {propertyRows.map((row) => (
                 <tr key={row.id} className="hover:bg-gray-50/70">
                   <td className="px-4 py-3 font-semibold text-gray-900">
-                    {row.name}
+                    <span>{row.name}</span>
+                    {row.isSubleased && (
+                      <span className="ml-2 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700">
+                        Thuê lại
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-xs text-gray-600">
                     {row.occupied}/{row.totalRooms} phòng
@@ -262,6 +280,9 @@ export default async function ReportsPage({
                   </td>
                   <td className="px-4 py-3 text-gray-700">
                     {formatVnd(row.expense)}
+                  </td>
+                  <td className="px-4 py-3 text-amber-700">
+                    {row.subleaseCost > 0 ? formatVnd(row.subleaseCost) : "—"}
                   </td>
                   <td
                     className={`px-4 py-3 text-right font-bold ${
@@ -284,6 +305,7 @@ export default async function ReportsPage({
                   <td className="px-4 py-3 text-red-600">
                     {formatVnd(generalExpense)}
                   </td>
+                  <td className="px-4 py-3 text-gray-400">—</td>
                   <td className="px-4 py-3 text-right font-bold text-red-600">
                     −{formatVnd(generalExpense)}
                   </td>

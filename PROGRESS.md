@@ -4,7 +4,7 @@
 
 ## Trạng thái tổng quan
 
-- **Chặng hiện tại:** `🎉 Hoàn thành Chặng 7 (Phase 2B) — Đã hoàn tất MVP + Phase 2A + Phase 2B`
+- **Chặng hiện tại:** `🎉 Hoàn thành Chặng 8 (Phase 3A) — Đang rà soát nghiệp vụ`
 - **Trạng thái:** `🟢 Đã duyệt & Đã đẩy GitHub`
 - **GitHub Remote:** `https://github.com/HaoLek5/NhaTro.git`
 - **Cập nhật lần cuối:** `2026-12-29`
@@ -22,13 +22,16 @@
 | **Chặng 4** | Thu tiền, Sổ Chi & Báo cáo Dashboard Tổng quan | 🟢 Đã duyệt | Đã push (`26e7624`) |
 | **Chặng 5** | Unit Test, Rà soát Bảo mật/Mobile & Đóng gói MVP v1.0 | 🟢 Đã duyệt | Đã push (`v1.0.0-mvp`) |
 | **Chặng 6** | **Phase 2A**: SePay Webhook, Sự cố, Chỉ số đầu kỳ & Nhắc Zalo hàng loạt | 🟢 Đã duyệt | Đã push (`435372d`) |
-| **Chặng 7** | **Phase 2B**: Hợp đồng Ký điện tử, Tài sản, Giữ chỗ, Chuyển phòng & Cho thuê | 🟢 Đã duyệt | Đã push |
+| **Chặng 7** | **Phase 2B**: Hợp đồng Ký điện tử, Tài sản, Giữ chỗ, Chuyển phòng & Cho thuê | 🟢 Đã duyệt | Đã push (`0baae6c`) |
+| **Chặng 8** | **Phase 3A**: Thuê lại (Sublease), Cảnh báo rời phòng/Khách bùng & 2 kiểu tính kỳ | 🟢 Đã duyệt | Đã push |
 
 *Chú thích: ⚪ Chưa bắt đầu · 🔵 Đang làm · 🟡 Chờ duyệt · 🟢 Đã duyệt & Đã push*
 
 ---
 
 ## Nhật ký Mốc đã hoàn thành (Changelog)
+
+- `2026-12-29`: **Chốt Chặng 8 (Phase 3A)** — Mô hình Thuê lại (Sublease) tự động trừ tiền chủ gốc vào Lời/Lỗ thực (`/app/bao-cao`), Popup cảnh báo công nợ khi Cho rời phòng + Cấn trừ tiền cọc FIFO + Quyết toán Khách bùng/bỏ trốn, Tuỳ chọn 2 kiểu tính kỳ hoá đơn (`Thu đầu tháng` vs `Thu cuối tháng`) và 22/22 Unit Tests xanh.
 
 - `2026-12-29`: **Chốt Chặng 7 (Phase 2B)** — Hợp đồng thuê & Ký điện tử Canvas + xác thực 4 số cuối CCCD (`/app/hop-dong`, `/ky-hop-dong/[token]`), Tài sản phòng (`room_assets`), Đặt cọc giữ chỗ (`room_reservations`), Chuyển phòng, Trang cho thuê công khai (`/cho-thue/[slug]`), Lịch hẹn xem phòng (`/app/lich-hen`), 18/18 Unit Tests và tài liệu tổng hợp `docs/WORKFLOWS_AND_BUSINESS_LOGIC.md`.
 

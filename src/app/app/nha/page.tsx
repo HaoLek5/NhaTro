@@ -44,7 +44,21 @@ export default async function PropertiesOverviewPage({
           leases: {
             where: { status: "active" },
             take: 1,
-            include: { tenant: true },
+            include: {
+              tenant: true,
+              invoices: {
+                where: { status: { in: ["unpaid", "partial", "overdue"] } },
+                orderBy: { dueDate: "asc" },
+                select: {
+                  id: true,
+                  period: true,
+                  totalAmount: true,
+                  paidAmount: true,
+                  status: true,
+                  dueDate: true,
+                },
+              },
+            },
           },
           invoices: {
             where: { period: currentPeriod, status: { not: "cancelled" } },
@@ -75,6 +89,8 @@ export default async function PropertiesOverviewPage({
     name: prop.name,
     address: prop.address,
     dueDay: prop.dueDay,
+    isSubleased: prop.isSubleased,
+    masterLandlordRent: Number(prop.masterLandlordRent),
     fees: {
       elecPrice: Number(prop.elecPrice),
       waterMode: prop.waterMode,
@@ -144,6 +160,20 @@ export default async function PropertiesOverviewPage({
                 cccdNumber: activeLease.tenant.cccdNumber,
                 note: activeLease.tenant.note,
               },
+              unpaidInvoices: activeLease.invoices
+                .map((inv) => ({
+                  id: inv.id,
+                  period: inv.period,
+                  totalAmount: Number(inv.totalAmount),
+                  paidAmount: Number(inv.paidAmount),
+                  remaining: Math.max(
+                    0,
+                    Number(inv.totalAmount) - Number(inv.paidAmount)
+                  ),
+                  status: inv.status,
+                  dueDate: toDateIso(inv.dueDate) ?? "",
+                }))
+                .filter((i) => i.remaining > 0),
             }
           : null,
       };

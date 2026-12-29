@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   ArrowLeftRight,
@@ -20,6 +21,7 @@ import {
   Phone,
   Plus,
   Receipt,
+  ShieldAlert,
   Trash2,
   UserPlus,
   Users,
@@ -41,6 +43,16 @@ import {
 } from "@/modules/reservations/actions";
 import { saveRoomAssetsAction } from "@/modules/assets/actions";
 
+export interface SerializedUnpaidInvoice {
+  id: string;
+  period: string;
+  totalAmount: number;
+  paidAmount: number;
+  remaining: number;
+  status: string;
+  dueDate: string;
+}
+
 export interface SerializedLease {
   id: string;
   moveInDate: string; // YYYY-MM-DD
@@ -57,6 +69,7 @@ export interface SerializedLease {
     cccdNumber: string | null;
     note: string | null;
   };
+  unpaidInvoices: SerializedUnpaidInvoice[];
 }
 
 export interface SerializedRoomAsset {
@@ -179,6 +192,14 @@ export function RoomDetailPanel({
   const [ciTrashOverride, setCiTrashOverride] = useState("");
   const [ciServiceOverride, setCiServiceOverride] = useState("");
 
+  // Check-out & unpaid debt popup state
+  const [coMoveOutDate, setCoMoveOutDate] = useState(todayIso());
+  const [unpaidPopupMode, setUnpaidPopupMode] = useState<
+    null | "warning" | "absconded"
+  >(null);
+  const [abscondedReason, setAbscondedReason] = useState("");
+  const [useDepositOnAbsconded, setUseDepositOnAbsconded] = useState(true);
+
   const [feedback, setFeedback] = useState<{
     error?: string;
     success?: string;
@@ -260,18 +281,38 @@ export function RoomDetailPanel({
     });
   }
 
-  function handleCheckOut(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  function executeCheckOut(mode: "normal" | "offset_deposit" | "absconded") {
+    if (!room.activeLease) return;
     setFeedback({});
-    const fd = new FormData(e.currentTarget);
+    const fd = new FormData();
+    fd.set("leaseId", room.activeLease.id);
+    fd.set("moveOutDate", coMoveOutDate);
+    fd.set("mode", mode);
+    if (mode === "absconded") {
+      fd.set("reason", abscondedReason);
+      if (useDepositOnAbsconded) fd.set("useDepositOnAbsconded", "on");
+    }
+
     startTransition(async () => {
       const res = await checkOutTenantAction(fd);
       if (res.error) {
         setFeedback({ error: res.error });
       } else {
+        setUnpaidPopupMode(null);
         onClose();
+        router.refresh();
       }
     });
+  }
+
+  function handleCheckOutSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const unpaid = room.activeLease?.unpaidInvoices ?? [];
+    if (unpaid.length > 0) {
+      setUnpaidPopupMode("warning");
+      return;
+    }
+    executeCheckOut("normal");
   }
 
   const lease = room.activeLease;
@@ -1782,50 +1823,295 @@ export function RoomDetailPanel({
 
           {/* VIEW 5: CHECK-OUT */}
           {isOccupied && lease && view === "checkout" && (
-            <form onSubmit={handleCheckOut} className="space-y-4">
-              <input type="hidden" name="leaseId" value={lease.id} />
-              <div className="rounded-2xl border border-red-200 bg-red-50/70 p-4">
-                <h3 className="text-sm font-bold text-red-900">
-                  Xác nhận cho khách rời phòng {room.code}
-                </h3>
-                <p className="mt-1 text-xs text-red-800">
-                  Khách <strong>{lease.tenant.fullName}</strong> sẽ kết thúc phiên
-                  thuê, tiền cọc đang giữ là{" "}
-                  <strong>{formatVnd(lease.depositAmount)}</strong>. Phòng{" "}
-                  <strong>{room.code}</strong> sẽ chuyển về trạng thái{" "}
-                  <strong>Trống</strong>. Lịch sử hoá đơn cũ vẫn được giữ nguyên.
-                </p>
-              </div>
+            <form onSubmit={handleCheckOutSubmit} className="space-y-4">
+              {(() => {
+                const unpaid = lease.unpaidInvoices;
+                const totalDebt = unpaid.reduce((s, i) => s + i.remaining, 0);
+                const hasDebt = unpaid.length > 0 && totalDebt > 0;
+                const depositDiff = lease.depositAmount - totalDebt;
 
-              <div>
-                <label className="mb-1 block text-xs font-medium text-gray-700">
-                  Ngày rời phòng thực tế
-                </label>
-                <input
-                  name="moveOutDate"
-                  type="date"
-                  required
-                  defaultValue={todayIso()}
-                  className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
-                />
-              </div>
+                return (
+                  <>
+                    {hasDebt ? (
+                      <div className="rounded-2xl border border-red-200 bg-red-50/80 p-4 text-xs">
+                        <div className="flex items-start gap-2.5">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                          <div className="flex-1 space-y-2">
+                            <p className="font-bold text-red-900">
+                              Chưa thanh toán đủ ({unpaid.length} hoá đơn · còn thiếu{" "}
+                              {formatVnd(totalDebt)})
+                            </p>
+                            <div className="space-y-1">
+                              {unpaid.map((inv) => (
+                                <div
+                                  key={inv.id}
+                                  className="flex items-center justify-between rounded-lg bg-white/80 px-2.5 py-1.5"
+                                >
+                                  <span className="font-medium text-gray-800">
+                                    Kỳ {formatPeriodLabel(inv.period)} ·{" "}
+                                    <strong className="text-red-600">
+                                      {formatVnd(inv.remaining)}
+                                    </strong>
+                                  </span>
+                                  <Link
+                                    href={`/app/hoa-don/${inv.id}`}
+                                    className="font-semibold text-emerald-700 hover:underline"
+                                  >
+                                    Thu tiền →
+                                  </Link>
+                                </div>
+                              ))}
+                            </div>
+                            <p className="text-red-800">
+                              Tiền cọc đang giữ:{" "}
+                              <strong>{formatVnd(lease.depositAmount)}</strong>{" "}
+                              {depositDiff >= 0
+                                ? `(Cấn trừ xong dư hoàn khách ${formatVnd(depositDiff)})`
+                                : `(Cấn trừ hết cọc vẫn còn thiếu ${formatVnd(Math.abs(depositDiff))})`}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs">
+                        <h3 className="text-sm font-bold text-emerald-950">
+                          Sẵn sàng trả phòng {room.code}
+                        </h3>
+                        <p className="mt-1 text-emerald-800">
+                          Khách <strong>{lease.tenant.fullName}</strong> không còn hoá đơn nợ. Tiền cọc cần hoàn lại là{" "}
+                          <strong>{formatVnd(lease.depositAmount)}</strong>. Phòng sẽ chuyển về trạng thái{" "}
+                          <strong>Trống</strong>.
+                        </p>
+                      </div>
+                    )}
 
-              <button
-                type="submit"
-                disabled={isPending}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
-              >
-                {isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <LogOut className="h-4 w-4" />
-                )}
-                Xác nhận cho rời phòng
-              </button>
+                    <div>
+                      <label className="mb-1 block text-xs font-medium text-gray-700">
+                        Ngày rời phòng thực tế
+                      </label>
+                      <input
+                        name="moveOutDate"
+                        type="date"
+                        required
+                        value={coMoveOutDate}
+                        onChange={(e) => setCoMoveOutDate(e.target.value)}
+                        className="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isPending}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                    >
+                      {isPending ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <LogOut className="h-4 w-4" />
+                      )}
+                      Cho rời phòng
+                    </button>
+
+                    <div className="border-t border-gray-100 pt-3">
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={() => setUnpaidPopupMode("absconded")}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 transition hover:bg-amber-100"
+                      >
+                        <ShieldAlert className="h-4 w-4 text-amber-700" />
+                        Khách bùng / Trốn mất (Quyết toán lượt thuê cũ)
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
             </form>
           )}
         </div>
       </div>
+
+      {/* Popup cảnh báo Chưa thanh toán / Quyết toán Khách bùng */}
+      {isOccupied && lease && unpaidPopupMode && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-black/50"
+            onClick={() => setUnpaidPopupMode(null)}
+          />
+          <div className="relative z-10 w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-2xl">
+            {(() => {
+              const unpaid = lease.unpaidInvoices;
+              const totalDebt = unpaid.reduce((s, i) => s + i.remaining, 0);
+              const appliedDeposit = Math.min(lease.depositAmount, totalDebt);
+              const leftoverDebt = Math.max(0, totalDebt - appliedDeposit);
+
+              if (unpaidPopupMode === "warning") {
+                return (
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600">
+                        <AlertTriangle className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-gray-900">
+                          Chưa thanh toán đủ hoá đơn!
+                        </h3>
+                        <p className="mt-1 text-xs text-gray-600">
+                          Phòng <strong>{room.code}</strong> ({lease.tenant.fullName}) vẫn còn{" "}
+                          <strong>{unpaid.length} hoá đơn</strong> chưa thanh toán hết với tổng nợ{" "}
+                          <strong className="text-red-600">
+                            {formatVnd(totalDebt)}
+                          </strong>
+                          .
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="max-h-36 space-y-1.5 overflow-y-auto rounded-xl bg-gray-50 p-3 text-xs">
+                      {unpaid.map((inv) => (
+                        <div
+                          key={inv.id}
+                          className="flex items-center justify-between"
+                        >
+                          <span>
+                            Kỳ <strong>{formatPeriodLabel(inv.period)}</strong>{" "}
+                            ({inv.paidAmount > 0 ? "trả 1 phần" : "chưa trả"})
+                          </span>
+                          <Link
+                            href={`/app/hoa-don/${inv.id}`}
+                            className="font-bold text-red-600 underline"
+                          >
+                            {formatVnd(inv.remaining)}
+                          </Link>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="space-y-2 pt-1">
+                      {unpaid[0] && (
+                        <Link
+                          href={`/app/hoa-don/${unpaid[0].id}`}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        >
+                          <Receipt className="h-4 w-4" />
+                          Mở hoá đơn để thu tiền ngay
+                        </Link>
+                      )}
+
+                      {lease.depositAmount > 0 && (
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() => executeCheckOut("offset_deposit")}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+                        >
+                          {isPending && (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          )}
+                          Cấn trừ {formatVnd(appliedDeposit)} tiền cọc & Trả phòng
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setUnpaidPopupMode("absconded")}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                      >
+                        <ShieldAlert className="h-4 w-4 text-amber-700" />
+                        Khách bùng / Trốn mất (Quyết toán lượt thuê cũ)
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setUnpaidPopupMode(null)}
+                        className="w-full rounded-xl py-2 text-xs font-medium text-gray-500 hover:bg-gray-100"
+                      >
+                        Đóng lại
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                      <ShieldAlert className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-base font-bold text-gray-900">
+                        Quyết toán khách bùng / bỏ trốn
+                      </h3>
+                      <p className="mt-1 text-xs text-gray-600">
+                        Đóng cưỡng bức lượt thuê của{" "}
+                        <strong>{lease.tenant.fullName}</strong> và mở lại{" "}
+                        <strong>Phòng {room.code}</strong> trống để cho thuê tiếp. Lịch sử nợ & ghi chú bỏ trốn vẫn được lưu lại.
+                      </p>
+                    </div>
+                  </div>
+
+                  {totalDebt > 0 && lease.depositAmount > 0 && (
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-950">
+                      <input
+                        type="checkbox"
+                        checked={useDepositOnAbsconded}
+                        onChange={(e) =>
+                          setUseDepositOnAbsconded(e.target.checked)
+                        }
+                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-emerald-600"
+                      />
+                      <span>
+                        Dùng tiền cọc đang giữ (
+                        <strong>{formatVnd(lease.depositAmount)}</strong>) cấn trừ{" "}
+                        <strong>{formatVnd(appliedDeposit)}</strong> vào các hoá đơn nợ (nợ còn lại:{" "}
+                        <strong className="text-red-700">
+                          {formatVnd(leftoverDebt)}
+                        </strong>
+                        ).
+                      </span>
+                    </label>
+                  )}
+
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-gray-700">
+                      Ghi chú tình huống bỏ trốn
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={abscondedReason}
+                      onChange={(e) => setAbscondedReason(e.target.value)}
+                      placeholder="Ví dụ: Khách dọn đồ đi đêm, khoá máy không liên lạc được..."
+                      className="w-full rounded-xl border border-gray-300 px-3 py-2 text-xs outline-none focus:border-emerald-600"
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setUnpaidPopupMode(null)}
+                      className="rounded-xl border border-gray-300 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                    >
+                      Huỷ
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => executeCheckOut("absconded")}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-60"
+                    >
+                      {isPending && (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      )}
+                      Xác nhận quyết toán & Mở phòng
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -125,8 +125,13 @@ model Property {
   trashFee     Decimal   @default(0) @map("trash_fee") @db.Decimal(12, 0)
   serviceFee   Decimal   @default(0) @map("service_fee") @db.Decimal(12, 0)
   motorbikeFee Decimal   @default(0) @map("motorbike_fee") @db.Decimal(12, 0)
-  dueDay       Int       @default(5) @map("due_day") @db.SmallInt
-  note         String?
+  dueDay              Int       @default(5) @map("due_day") @db.SmallInt
+  billingMode         String    @default("advance_rent") @map("billing_mode") @db.VarChar(20)
+  isSubleased         Boolean   @default(false) @map("is_subleased")
+  masterLandlordRent  Decimal   @default(0) @map("master_landlord_rent") @db.Decimal(14, 0)
+  masterLandlordName  String?   @map("master_landlord_name") @db.VarChar(150)
+  masterLandlordPhone String?   @map("master_landlord_phone") @db.VarChar(20)
+  note                String?
   deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)

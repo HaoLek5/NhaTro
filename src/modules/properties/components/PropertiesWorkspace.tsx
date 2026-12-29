@@ -24,6 +24,8 @@ export interface SerializedProperty {
   name: string;
   address: string | null;
   dueDay: number;
+  isSubleased: boolean;
+  masterLandlordRent: number;
   fees: SerializedPropertyFees;
   rooms: SerializedRoom[];
 }
@@ -204,6 +206,17 @@ export function PropertiesWorkspace({
                   >
                     <Building2 className="h-4 w-4" />
                     {prop.name}
+                    {prop.isSubleased && (
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                          active
+                            ? "bg-amber-400/25 text-amber-100"
+                            : "bg-amber-50 text-amber-700"
+                        }`}
+                      >
+                        Thuê lại
+                      </span>
+                    )}
                     <span
                       className={`rounded-full px-2 py-0.5 text-xs ${
                         active

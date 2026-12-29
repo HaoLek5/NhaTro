@@ -38,4 +38,7 @@ export const updateLeaseSchema = z.object({
 export const checkOutSchema = z.object({
   leaseId: z.string().uuid(),
   moveOutDate: z.string().min(1, "Vui lòng chọn ngày rời phòng"),
+  mode: z.enum(["normal", "offset_deposit", "absconded"]).default("normal"),
+  useDepositOnAbsconded: z.boolean().default(false),
+  reason: z.string().trim().max(500).optional().or(z.literal("")),
 });

@@ -4,6 +4,11 @@ import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
+import {
+  allocateDepositToInvoices,
+  deriveInvoiceStatus,
+} from "@/lib/calculations";
+import { formatVnd } from "@/lib/format";
 import { checkInSchema, checkOutSchema, updateLeaseSchema } from "./schema";
 
 export interface LeaseActionResult {
@@ -222,41 +227,166 @@ export async function checkOutTenantAction(
   const parsed = checkOutSchema.safeParse({
     leaseId: formData.get("leaseId"),
     moveOutDate: formData.get("moveOutDate"),
+    mode: formData.get("mode") || "normal",
+    useDepositOnAbsconded: formData.get("useDepositOnAbsconded") === "on",
+    reason: formData.get("reason") ?? "",
   });
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ" };
   }
 
+  const { leaseId, moveOutDate, mode, useDepositOnAbsconded, reason } =
+    parsed.data;
+
   const lease = await prisma.lease.findFirst({
     where: {
-      id: parsed.data.leaseId,
+      id: leaseId,
       status: "active",
       room: { property: { ownerId: user.id, deletedAt: null } },
     },
-    include: { room: true, tenant: true },
+    include: {
+      room: true,
+      tenant: true,
+      invoices: {
+        where: { status: { in: ["unpaid", "partial", "overdue"] } },
+        orderBy: { dueDate: "asc" },
+      },
+    },
   });
 
   if (!lease) {
     return { error: "Không tìm thấy phiên thuê." };
   }
 
-  await prisma.$transaction([
-    prisma.lease.update({
+  const unpaidList = lease.invoices
+    .map((inv) => ({
+      inv,
+      remaining: Math.max(0, Number(inv.totalAmount) - Number(inv.paidAmount)),
+    }))
+    .filter((x) => x.remaining > 0);
+
+  const totalDebt = unpaidList.reduce((sum, x) => sum + x.remaining, 0);
+
+  if (mode === "normal" && totalDebt > 0) {
+    return {
+      error: `Chưa thanh toán đủ (${unpaidList.length} hoá đơn còn thiếu ${formatVnd(totalDebt)}). Vui lòng thu tiền, cấn trừ tiền cọc hoặc quyết toán khách bùng/trốn.`,
+    };
+  }
+
+  const shouldOffsetDeposit =
+    totalDebt > 0 &&
+    Number(lease.depositAmount) > 0 &&
+    (mode === "offset_deposit" || (mode === "absconded" && useDepositOnAbsconded));
+
+  const settlement = shouldOffsetDeposit
+    ? allocateDepositToInvoices(
+        Number(lease.depositAmount),
+        unpaidList.map((u) => ({ id: u.inv.id, remaining: u.remaining }))
+      )
+    : {
+        allocations: [],
+        totalAllocated: 0,
+        remainingDepositToRefund: Number(lease.depositAmount),
+        remainingUnpaidDebt: totalDebt,
+      };
+
+  const moveOutDateObj = new Date(moveOutDate);
+
+  await prisma.$transaction(async (tx) => {
+    // 1. Cấn trừ tiền cọc vào các hoá đơn đang nợ (FIFO) nếu được chọn
+    for (const alloc of settlement.allocations) {
+      const target = unpaidList.find((u) => u.inv.id === alloc.invoiceId);
+      if (!target) continue;
+
+      await tx.payment.create({
+        data: {
+          ownerId: user.id,
+          invoiceId: alloc.invoiceId,
+          amount: alloc.amount,
+          paidAt: moveOutDateObj,
+          method: "other",
+          source: "deposit_offset",
+          note:
+            mode === "absconded"
+              ? `Cấn trừ tiền cọc khi quyết toán khách bỏ trốn${reason ? `: ${reason}` : ""}`
+              : "Cấn trừ tiền cọc khi trả phòng",
+          status: "completed",
+        },
+      });
+
+      const agg = await tx.payment.aggregate({
+        where: { invoiceId: alloc.invoiceId, status: "completed" },
+        _sum: { amount: true },
+      });
+
+      const newPaid = Number(agg._sum.amount ?? 0);
+      const nextStatus = deriveInvoiceStatus({
+        totalAmount: Number(target.inv.totalAmount),
+        paidAmount: newPaid,
+        dueDate: target.inv.dueDate,
+        currentStatus: target.inv.status,
+      });
+
+      await tx.invoice.update({
+        where: { id: alloc.invoiceId },
+        data: {
+          paidAmount: newPaid,
+          status: nextStatus,
+        },
+      });
+    }
+
+    // 2. Lưu vết bỏ trốn vào hồ sơ khách thuê nếu mode = absconded
+    if (mode === "absconded") {
+      const stamp = moveOutDateObj.toLocaleDateString("vi-VN");
+      const entry = `[KHÁCH BÙNG / BỎ TRỐN · ${stamp}] ${
+        reason || "Quyết toán cưỡng bức lượt thuê"
+      } · Đã cấn trừ cọc: ${formatVnd(settlement.totalAllocated)} · Nợ còn lại: ${formatVnd(
+        settlement.remainingUnpaidDebt
+      )}`;
+      const mergedNote = lease.tenant.note
+        ? `${lease.tenant.note}\n${entry}`
+        : entry;
+
+      await tx.tenant.update({
+        where: { id: lease.tenantId },
+        data: { note: mergedNote },
+      });
+    }
+
+    // 3. Đóng phiên thuê & đưa phòng về Trống
+    await tx.lease.update({
       where: { id: lease.id },
       data: {
         status: "moved_out",
-        moveOutDate: new Date(parsed.data.moveOutDate),
+        moveOutDate: moveOutDateObj,
       },
-    }),
-    prisma.room.update({
+    });
+
+    await tx.room.update({
       where: { id: lease.roomId },
       data: { status: "vacant" },
-    }),
-  ]);
+    });
+  });
 
   revalidatePath("/app/nha");
   revalidatePath("/app/khach-thue");
+  revalidatePath("/app/hoa-don");
+  revalidatePath("/app/thu-chi");
+  revalidatePath("/app/bao-cao");
+  revalidatePath("/app/nhac-zalo");
+
+  if (mode === "absconded") {
+    return {
+      success: `Đã quyết toán lượt thuê khách bùng/trốn (${lease.tenant.fullName}) và mở lại P.${lease.room.code}. Nợ còn lại: ${formatVnd(settlement.remainingUnpaidDebt)}.`,
+    };
+  }
+  if (mode === "offset_deposit") {
+    return {
+      success: `Đã cấn trừ ${formatVnd(settlement.totalAllocated)} tiền cọc và hoàn tất trả P.${lease.room.code}.`,
+    };
+  }
   return {
     success: `Đã hoàn tất trả phòng ${lease.room.code} (${lease.tenant.fullName}).`,
   };

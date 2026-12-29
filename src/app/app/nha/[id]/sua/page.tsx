@@ -39,6 +39,14 @@ export default async function EditPropertyPage({
         serviceFee: Number(property.serviceFee),
         motorbikeFee: Number(property.motorbikeFee),
         dueDay: property.dueDay,
+        billingMode:
+          property.billingMode === "same_period"
+            ? "same_period"
+            : "advance_rent",
+        isSubleased: property.isSubleased,
+        masterLandlordRent: Number(property.masterLandlordRent),
+        masterLandlordName: property.masterLandlordName ?? "",
+        masterLandlordPhone: property.masterLandlordPhone ?? "",
         note: property.note ?? "",
       }}
     />

@@ -109,8 +109,14 @@ export async function saveBatchMetersAction(payload: {
 
       if (existingInvoice) continue;
 
+      const billingMode =
+        property.billingMode === "advance_rent"
+          ? ("advance_rent" as const)
+          : ("same_period" as const);
+
       const draftItems = buildInvoiceDraftItems({
         period,
+        billingMode,
         moveInDate: activeLease.moveInDate,
         monthlyRent: Number(activeLease.monthlyRent),
         occupantsCount: activeLease.occupantsCount,
@@ -139,7 +145,7 @@ export async function saveBatchMetersAction(payload: {
       });
 
       const totalAmount = draftItems.reduce((sum, item) => sum + item.amount, 0);
-      const dueDate = computeDueDate(period, property.dueDay);
+      const dueDate = computeDueDate(period, property.dueDay, billingMode);
       const status = deriveInvoiceStatus({
         totalAmount,
         paidAmount: 0,
