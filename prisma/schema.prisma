@@ -63,6 +63,26 @@ enum IssueStatus {
   resolved
 }
 
+enum ReservationStatus {
+  active
+  converted
+  cancelled
+}
+
+enum ContractStatus {
+  draft
+  pending_signature
+  signed
+  cancelled
+}
+
+enum AppointmentStatus {
+  pending
+  confirmed
+  completed
+  cancelled
+}
+
 model User {
   id                  String      @id @default(uuid()) @db.Uuid
   email               String      @unique @db.VarChar(255)
@@ -79,12 +99,16 @@ model User {
   createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  properties Property[]
-  tenants    Tenant[]
-  invoices   Invoice[]
-  payments   Payment[]
-  expenses   Expense[]
-  issues     Issue[]
+  properties   Property[]
+  tenants      Tenant[]
+  invoices     Invoice[]
+  payments     Payment[]
+  expenses     Expense[]
+  issues       Issue[]
+  reservations RoomReservation[]
+  contracts    Contract[]
+  listings     PublicListing[]
+  appointments ViewingAppointment[]
 
   @@map("users")
 }
@@ -107,11 +131,12 @@ model Property {
   createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  owner    User      @relation(fields: [ownerId], references: [id])
-  rooms    Room[]
-  invoices Invoice[]
-  expenses Expense[]
-  issues   Issue[]
+  owner        User                 @relation(fields: [ownerId], references: [id])
+  rooms        Room[]
+  invoices     Invoice[]
+  expenses     Expense[]
+  issues       Issue[]
+  appointments ViewingAppointment[]
 
   @@index([ownerId])
   @@map("properties")
@@ -131,12 +156,17 @@ model Room {
   createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  property      Property       @relation(fields: [propertyId], references: [id])
+  property      Property             @relation(fields: [propertyId], references: [id])
   leases        Lease[]
   meterReadings MeterReading[]
   invoices      Invoice[]
   expenses      Expense[]
   issues        Issue[]
+  assets        RoomAsset[]
+  reservations  RoomReservation[]
+  contracts     Contract[]
+  publicListing PublicListing?
+  appointments  ViewingAppointment[]
 
   @@index([propertyId, status])
   @@map("rooms")
@@ -175,9 +205,10 @@ model Lease {
   createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  room     Room      @relation(fields: [roomId], references: [id])
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  invoices Invoice[]
+  room      Room       @relation(fields: [roomId], references: [id])
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  invoices  Invoice[]
+  contracts Contract[]
 
   @@index([roomId, status])
   @@map("leases")
@@ -287,6 +318,115 @@ model Issue {
   @@index([ownerId, status])
   @@index([roomId])
   @@map("issues")
+}
+
+model RoomAsset {
+  id        String   @id @default(uuid()) @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  name      String   @db.VarChar(120)
+  quantity  Int      @default(1)
+  condition String   @default("Tốt") @db.VarChar(100)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId])
+  @@map("room_assets")
+}
+
+model RoomReservation {
+  id                 String            @id @default(uuid()) @db.Uuid
+  ownerId            String            @map("owner_id") @db.Uuid
+  roomId             String            @map("room_id") @db.Uuid
+  bookerName         String            @map("booker_name") @db.VarChar(150)
+  phone              String?           @db.VarChar(20)
+  depositAmount      Decimal           @default(0) @map("deposit_amount") @db.Decimal(14, 0)
+  receivedDate       DateTime          @map("received_date") @db.Date
+  expectedMoveInDate DateTime          @map("expected_move_in_date") @db.Date
+  note               String?
+  status             ReservationStatus @default(active)
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id])
+  room  Room @relation(fields: [roomId], references: [id])
+
+  @@index([roomId, status])
+  @@map("room_reservations")
+}
+
+model Contract {
+  id                  String         @id @default(uuid()) @db.Uuid
+  ownerId             String         @map("owner_id") @db.Uuid
+  leaseId             String         @map("lease_id") @db.Uuid
+  roomId              String         @map("room_id") @db.Uuid
+  title               String         @db.VarChar(200)
+  startDate           DateTime       @map("start_date") @db.Date
+  endDate             DateTime?      @map("end_date") @db.Date
+  agreedRent          Decimal        @map("agreed_rent") @db.Decimal(14, 0)
+  agreedDeposit       Decimal        @default(0) @map("agreed_deposit") @db.Decimal(14, 0)
+  extraTerms          String?        @map("extra_terms")
+  renderedContent     String         @map("rendered_content")
+  verificationCode    String         @map("verification_code") @db.VarChar(24)
+  status              ContractStatus @default(draft)
+  ownerSignatureData  String?        @map("owner_signature_data")
+  ownerSignedAt       DateTime?      @map("owner_signed_at") @db.Timestamptz(6)
+  tenantSignatureData String?        @map("tenant_signature_data")
+  tenantSignedAt      DateTime?      @map("tenant_signed_at") @db.Timestamptz(6)
+  signToken           String         @unique @map("sign_token") @db.VarChar(64)
+  signTokenExpiresAt  DateTime?      @map("sign_token_expires_at") @db.Timestamptz(6)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner User  @relation(fields: [ownerId], references: [id])
+  lease Lease @relation(fields: [leaseId], references: [id])
+  room  Room  @relation(fields: [roomId], references: [id])
+
+  @@index([ownerId, status])
+  @@index([leaseId])
+  @@map("contracts")
+}
+
+model PublicListing {
+  id            String    @id @default(uuid()) @db.Uuid
+  ownerId       String    @map("owner_id") @db.Uuid
+  roomId        String    @unique @map("room_id") @db.Uuid
+  slug          String    @unique @db.VarChar(100)
+  isPublished   Boolean   @default(false) @map("is_published")
+  areaM2        Decimal?  @map("area_m2") @db.Decimal(6, 1)
+  maxOccupants  Int       @default(2) @map("max_occupants") @db.SmallInt
+  depositAmount Decimal   @default(0) @map("deposit_amount") @db.Decimal(14, 0)
+  availableFrom DateTime? @map("available_from") @db.Date
+  amenities     Json?
+  mapsUrl       String?   @map("maps_url")
+  contactPhone  String?   @map("contact_phone") @db.VarChar(20)
+  description   String?
+  updatedAt     DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner User @relation(fields: [ownerId], references: [id])
+  room  Room @relation(fields: [roomId], references: [id])
+
+  @@index([ownerId])
+  @@map("public_listings")
+}
+
+model ViewingAppointment {
+  id           String            @id @default(uuid()) @db.Uuid
+  ownerId      String            @map("owner_id") @db.Uuid
+  propertyId   String            @map("property_id") @db.Uuid
+  roomId       String            @map("room_id") @db.Uuid
+  visitorName  String            @map("visitor_name") @db.VarChar(150)
+  visitorPhone String            @map("visitor_phone") @db.VarChar(20)
+  scheduledAt  DateTime          @map("scheduled_at") @db.Timestamptz(6)
+  note         String?
+  status       AppointmentStatus @default(pending)
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  owner    User     @relation(fields: [ownerId], references: [id])
+  property Property @relation(fields: [propertyId], references: [id])
+  room     Room     @relation(fields: [roomId], references: [id])
+
+  @@index([ownerId, status])
+  @@map("viewing_appointments")
 }
 
 model Expense {

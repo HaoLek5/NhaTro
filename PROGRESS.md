@@ -4,10 +4,10 @@
 
 ## Trạng thái tổng quan
 
-- **Chặng hiện tại:** `🎉 Hoàn thành Chặng 6 (Phase 2A) — Sẵn sàng chọn Phase 2B hoặc Phase 3`
+- **Chặng hiện tại:** `🎉 Hoàn thành Chặng 7 (Phase 2B) — Đã hoàn tất MVP + Phase 2A + Phase 2B`
 - **Trạng thái:** `🟢 Đã duyệt & Đã đẩy GitHub`
 - **GitHub Remote:** `https://github.com/HaoLek5/NhaTro.git`
-- **Cập nhật lần cuối:** `2026-12-24`
+- **Cập nhật lần cuối:** `2026-12-29`
 
 ---
 
@@ -21,13 +21,16 @@
 | **Chặng 3** | Chốt Điện/Nước, Lập Hoá đơn, Cổng `/hd/[slug]` + VietQR & Copy Zalo | 🟢 Đã duyệt | Đã push (`410fc03`) |
 | **Chặng 4** | Thu tiền, Sổ Chi & Báo cáo Dashboard Tổng quan | 🟢 Đã duyệt | Đã push (`26e7624`) |
 | **Chặng 5** | Unit Test, Rà soát Bảo mật/Mobile & Đóng gói MVP v1.0 | 🟢 Đã duyệt | Đã push (`v1.0.0-mvp`) |
-| **Chặng 6** | **Phase 2A**: SePay Webhook, Sự cố, Chỉ số đầu kỳ & Nhắc Zalo hàng loạt | 🟢 Đã duyệt | Đã push |
+| **Chặng 6** | **Phase 2A**: SePay Webhook, Sự cố, Chỉ số đầu kỳ & Nhắc Zalo hàng loạt | 🟢 Đã duyệt | Đã push (`435372d`) |
+| **Chặng 7** | **Phase 2B**: Hợp đồng Ký điện tử, Tài sản, Giữ chỗ, Chuyển phòng & Cho thuê | 🟢 Đã duyệt | Đã push |
 
 *Chú thích: ⚪ Chưa bắt đầu · 🔵 Đang làm · 🟡 Chờ duyệt · 🟢 Đã duyệt & Đã push*
 
 ---
 
 ## Nhật ký Mốc đã hoàn thành (Changelog)
+
+- `2026-12-29`: **Chốt Chặng 7 (Phase 2B)** — Hợp đồng thuê & Ký điện tử Canvas + xác thực 4 số cuối CCCD (`/app/hop-dong`, `/ky-hop-dong/[token]`), Tài sản phòng (`room_assets`), Đặt cọc giữ chỗ (`room_reservations`), Chuyển phòng, Trang cho thuê công khai (`/cho-thue/[slug]`), Lịch hẹn xem phòng (`/app/lich-hen`), 18/18 Unit Tests và tài liệu tổng hợp `docs/WORKFLOWS_AND_BUSINESS_LOGIC.md`.
 
 - `2026-12-24`: **Chốt Chặng 6 (Phase 2A)** — SePay Webhook tự động đối soát (`/api/sepay/webhook`), Quản lý Sự cố (`/app/su-co` + báo hỏng từ `/hd/[slug]`), Nhắc Zalo hàng loạt (`/app/nhac-zalo`), Chỉ số điện/nước ban đầu & gần nhất trên từng phòng, và fix tự động dọn cookie phiên cũ (`/api/auth/clear-session`).
 

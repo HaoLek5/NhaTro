@@ -56,6 +56,15 @@ export default async function PropertiesOverviewPage({
             take: 1,
             select: { period: true, elecNew: true, waterNew: true },
           },
+          assets: {
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, quantity: true, condition: true },
+          },
+          reservations: {
+            where: { status: "active" },
+            take: 1,
+            orderBy: { createdAt: "desc" },
+          },
         },
       },
     },
@@ -79,6 +88,7 @@ export default async function PropertiesOverviewPage({
       const activeLease = room.leases[0] ?? null;
       const currentInvoice = room.invoices[0] ?? null;
       const latestMeter = room.meterReadings[0] ?? null;
+      const activeReservation = room.reservations[0] ?? null;
       return {
         id: room.id,
         code: room.code,
@@ -95,6 +105,18 @@ export default async function PropertiesOverviewPage({
           ? Number(latestMeter.waterNew)
           : Number(room.initialWater),
         latestMeterPeriod: latestMeter?.period ?? null,
+        assets: room.assets,
+        activeReservation: activeReservation
+          ? {
+              id: activeReservation.id,
+              bookerName: activeReservation.bookerName,
+              phone: activeReservation.phone,
+              depositAmount: Number(activeReservation.depositAmount),
+              expectedMoveInDate:
+                toDateIso(activeReservation.expectedMoveInDate) ?? "",
+              note: activeReservation.note,
+            }
+          : null,
         currentInvoiceId: currentInvoice?.id ?? null,
         currentInvoiceStatus:
           currentInvoice && currentInvoice.status !== "cancelled"

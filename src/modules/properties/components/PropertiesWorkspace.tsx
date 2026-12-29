@@ -439,6 +439,18 @@ export function PropertiesWorkspace({
                                 <Wrench className="h-3.5 w-3.5" />
                                 Đang sửa chữa / bảo trì
                               </p>
+                            ) : room.activeReservation ? (
+                              <>
+                                <p className="truncate text-xs font-semibold text-amber-700">
+                                  Đang giữ chỗ · {room.activeReservation.bookerName}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-gray-500">
+                                  Hẹn vào:{" "}
+                                  {new Date(
+                                    room.activeReservation.expectedMoveInDate
+                                  ).toLocaleDateString("vi-VN")}
+                                </p>
+                              </>
                             ) : (
                               <p className="text-xs text-gray-400 group-hover:text-emerald-700">
                                 Phòng trống · Bấm để nhận khách
@@ -468,10 +480,13 @@ export function PropertiesWorkspace({
       {/* Slide-over chi tiết phòng kiểu MONA House */}
       {selectedRoom && activeProperty && (
         <RoomDetailPanel
-          key={`${selectedRoom.id}-${selectedRoom.status}-${selectedRoom.activeLease?.id ?? "empty"}`}
+          key={`${selectedRoom.id}-${selectedRoom.status}-${selectedRoom.activeLease?.id ?? "empty"}-${selectedRoom.activeReservation?.id ?? "nores"}`}
           room={selectedRoom}
           propertyName={activeProperty.name}
           propertyFees={activeProperty.fees}
+          vacantRooms={activeProperty.rooms
+            .filter((r) => r.status === "vacant" && r.id !== selectedRoom.id)
+            .map((r) => ({ id: r.id, code: r.code, baseRent: r.baseRent }))}
           onClose={() => setSelectedRoomId(null)}
         />
       )}

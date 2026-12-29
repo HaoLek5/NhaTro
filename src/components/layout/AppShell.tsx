@@ -6,6 +6,8 @@ import { useState } from "react";
 import {
   BarChart3,
   Building2,
+  Calendar,
+  FileSignature,
   LogOut,
   Menu,
   MessageSquare,
@@ -33,8 +35,10 @@ interface AppShellProps {
 
 const NAV_ITEMS = [
   { href: "/app/nha", label: "Quản lý nhà", icon: Building2 },
+  { href: "/app/lich-hen", label: "Lịch hẹn", icon: Calendar },
   { href: "/app/su-co", label: "Sự cố", icon: Wrench },
   { href: "/app/nhac-zalo", label: "Nhắc Zalo", icon: MessageSquare },
+  { href: "/app/hop-dong", label: "Hợp đồng", icon: FileSignature },
   { href: "/app/khach-thue", label: "Khách thuê", icon: Users },
   { href: "/app/hoa-don", label: "Hoá đơn", icon: Receipt },
   { href: "/app/thu-chi", label: "Thu chi", icon: Wallet },

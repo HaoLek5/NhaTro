@@ -126,6 +126,11 @@ export async function checkInTenantAction(
           : {}),
       },
     });
+
+    await tx.roomReservation.updateMany({
+      where: { roomId: room.id, status: "active" },
+      data: { status: "converted" },
+    });
   });
 
   revalidatePath("/app/nha");
@@ -254,5 +259,87 @@ export async function checkOutTenantAction(
   revalidatePath("/app/khach-thue");
   return {
     success: `Đã hoàn tất trả phòng ${lease.room.code} (${lease.tenant.fullName}).`,
+  };
+}
+
+export async function transferRoomAction(
+  formData: FormData
+): Promise<LeaseActionResult> {
+  const user = await requireUser();
+  const leaseId = String(formData.get("leaseId") ?? "");
+  const targetRoomId = String(formData.get("targetRoomId") ?? "");
+  const transferDateStr = String(formData.get("transferDate") ?? "");
+  const newMonthlyRent = Number(formData.get("monthlyRent") ?? 0);
+
+  if (!leaseId || !targetRoomId || !transferDateStr) {
+    return { error: "Vui lòng chọn phòng đích và ngày chuyển phòng." };
+  }
+
+  const lease = await prisma.lease.findFirst({
+    where: {
+      id: leaseId,
+      status: "active",
+      room: { property: { ownerId: user.id, deletedAt: null } },
+    },
+    include: { room: true, tenant: true },
+  });
+
+  if (!lease) return { error: "Không tìm thấy phiên thuê đang hoạt động." };
+
+  const targetRoom = await prisma.room.findFirst({
+    where: {
+      id: targetRoomId,
+      deletedAt: null,
+      status: "vacant",
+      property: { ownerId: user.id, deletedAt: null },
+    },
+  });
+
+  if (!targetRoom) {
+    return { error: "Phòng đích không hợp lệ hoặc hiện không còn trống." };
+  }
+
+  const transferDate = new Date(transferDateStr);
+
+  await prisma.$transaction([
+    prisma.lease.update({
+      where: { id: lease.id },
+      data: {
+        status: "moved_out",
+        moveOutDate: transferDate,
+      },
+    }),
+    prisma.room.update({
+      where: { id: lease.roomId },
+      data: { status: "vacant" },
+    }),
+    prisma.lease.create({
+      data: {
+        roomId: targetRoom.id,
+        tenantId: lease.tenantId,
+        moveInDate: transferDate,
+        contractEndDate: lease.contractEndDate,
+        monthlyRent:
+          newMonthlyRent > 0 ? newMonthlyRent : Number(targetRoom.baseRent),
+        depositAmount: lease.depositAmount,
+        occupantsCount: lease.occupantsCount,
+        motorbikeCount: lease.motorbikeCount,
+        serviceOverrides:
+          lease.serviceOverrides === null
+            ? Prisma.JsonNull
+            : (lease.serviceOverrides as Prisma.InputJsonValue),
+        status: "active",
+      },
+    }),
+    prisma.room.update({
+      where: { id: targetRoom.id },
+      data: { status: "occupied" },
+    }),
+  ]);
+
+  revalidatePath("/app/nha");
+  revalidatePath("/app/khach-thue");
+  return {
+    success: `Đã chuyển khách ${lease.tenant.fullName} từ P.${lease.room.code} sang P.${targetRoom.code}.`,
   };
 }

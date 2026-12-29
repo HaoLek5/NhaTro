@@ -13,6 +13,7 @@
 | :--- | :--- | :--- |
 | [`PROGRESS.md`](./PROGRESS.md) | Theo dõi tiến độ thời gian thực: đang ở chặng nào, đã xong gì, cần duyệt gì | Cả hai (đọc đầu tiên) |
 | [`docs/MVP_SPEC.md`](./docs/MVP_SPEC.md) | Đặc tả nghiệp vụ MVP đã chốt, quy tắc tính toán và phạm vi Phase 2–3 | Reviewer & Dev |
+| [`docs/WORKFLOWS_AND_BUSINESS_LOGIC.md`](./docs/WORKFLOWS_AND_BUSINESS_LOGIC.md) | **Tổng hợp chi tiết toàn bộ 8 luồng hoạt động & nghiệp vụ thực tế (MVP + Phase 2A + 2B)** | Reviewer & Dev |
 | [`docs/DATABASE.md`](./docs/DATABASE.md) | Sơ đồ ERD và đặc tả chi tiết 10 bảng CSDL cốt lõi | Dev & Reviewer |
 | [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Tech stack, kiến trúc hệ thống, cấu trúc thư mục & quy ước Git | Dev & Reviewer |
 | [`docs/ROADMAP.md`](./docs/ROADMAP.md) | Kế hoạch 6 chặng phát triển và tiêu chí nghiệm thu từng chặng | Reviewer & Dev |
